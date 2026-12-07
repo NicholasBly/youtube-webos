@@ -2,7 +2,7 @@
 
 Part of the [code map](../CODEMAP.md), generated from the source by `tools/codemap.mjs`: do not edit it by hand.
 
-Modules: [features/block-webos-cast-absent.js](#mod-block-webos-cast-absent-js), [features/block-webos-cast.ts](#mod-block-webos-cast-ts), [features/comments-fix.js](#mod-comments-fix-js), [features/lang-settings-fix.ts](#mod-lang-settings-fix-ts), [features/logo-style.js](#mod-logo-style-js), [features/playback-speed-absent.js](#mod-playback-speed-absent-js), [features/playlist-previews.js](#mod-playlist-previews-js), [features/preview-cover-absent.js](#mod-preview-cover-absent-js), [features/preview-cover.js](#mod-preview-cover-js), [features/rows-ahead.js](#mod-rows-ahead-js)
+Modules: [features/block-webos-cast-absent.js](#mod-block-webos-cast-absent-js), [features/block-webos-cast.ts](#mod-block-webos-cast-ts), [features/comments-fix.js](#mod-comments-fix-js), [features/lang-settings-fix.ts](#mod-lang-settings-fix-ts), [features/logo-style.js](#mod-logo-style-js), [features/math-letters.js](#mod-math-letters-js), [features/playback-speed-absent.js](#mod-playback-speed-absent-js), [features/playlist-previews.js](#mod-playlist-previews-js), [features/preview-cover-absent.js](#mod-preview-cover-absent-js), [features/preview-cover.js](#mod-preview-cover-js), [features/rows-ahead.js](#mod-rows-ahead-js)
 
 <a id="mod-block-webos-cast-absent-js"></a>
 
@@ -187,6 +187,35 @@ Applies the YouTube Logo setting, and follows it.
 - **Called by:** [userScript.js (at load)](app.md#mod-userscript-js)
 - **Settings:** listens to `logoStyle`
 
+<a id="mod-math-letters-js"></a>
+
+## features/math-letters.js
+
+> Fancy "font" letters in channel names and titles (bold, italic, script, double-struck...) are Mathematical Alphanumeric Symbols, U+1D400 to 1D7FF, and no webOS font from 5 on has them: they showed as empty boxes where the official app shows letters (NicholasBly/youtube-webos#122). On webOS 3 and 4 the Emoji + Characters Fix draws them with its font, so they are left alone there.
+>
+> Each one becomes its plain letter or digit (its NFKC form: bold B to B), in the JSON text before it is parsed, by the JSON.parse hook: one native scan of a text without them, which is nearly every text. A character of the block is two UTF-16 units and its plain letter one, so a zero-width space follows the letter: YouTube's attributed texts point into their content by UTF-16 offsets (links, mentions, timestamps), and a shorter text would move every one after a fancy letter. Only this block is touched: a whole-text NFKC would also rewrite full-width letters, superscripts, ligatures and the like, which do show. foxi69/youtube-webos fixes the same issue in the page instead, with an observer of every text change.
+
+53 lines · imports [core/webos.js](core.md#mod-webos-js) · imported by [features/adblock/parse-hook.js](features-adblock.md#mod-parse-hook-js)
+
+**At load:**
+
+- **Calls:** [core/webos.js › getWebOSVersion](core.md#fn-webos-js-getwebosversion)
+
+<a id="fn-math-letters-js-toplain"></a>
+**`toPlain(ch)`** · function · L28–32
+
+The plain form of one character of the block, two UTF-16 units long; a reserved one as it is.
+
+- **Called by:** [plainMathLetters](#fn-math-letters-js-plainmathletters)
+
+<a id="fn-math-letters-js-plainmathletters"></a>
+**`plainMathLetters(text)`** · function, exported · L39–53
+
+`text` with every character of the block as its plain letter, or `text` itself when it has none. It hops from one lead unit to the next with indexOf: a regular expression would read the whole text again (about half a parse for one fancy name in a browse response).
+
+- **Calls:** [toPlain](#fn-math-letters-js-toplain)
+- **Called by:** [features/adblock/parse-hook.js › parseAndFilter](features-adblock.md#fn-parse-hook-js-parseandfilter)
+
 <a id="mod-playback-speed-absent-js"></a>
 
 ## features/playback-speed-absent.js
@@ -243,12 +272,12 @@ Takes the preview command off every row of the playlist in `data`, and the row's
 >
 > From foxi69/youtube-webos#156 (diagnosed on a TV in foxi69/youtube-webos#67), ported in NicholasBly/youtube-webos#229 by valentinBoch, who confirmed the picture on an affected TV. GPL-3.0, as this project.
 
-153 lines · imports [core/config.js](core.md#mod-config-js), [core/page-state.js](core.md#mod-page-state-js), [core/webos.js](core.md#mod-webos-js) · imported by [ui/panel/pages.js](ui-panel.md#mod-pages-js), [userScript.js](app.md#mod-userscript-js)
+162 lines · imports [core/config.js](core.md#mod-config-js), [core/page-state.js](core.md#mod-page-state-js), [core/webos.js](core.md#mod-webos-js) · imported by [ui/panel/pages.js](ui-panel.md#mod-pages-js), [userScript.js](app.md#mod-userscript-js)
 
 **At load:**
 
 - **Calls:** [core/webos.js › getWebOSVersion](core.md#fn-webos-js-getwebosversion), [queueRefresh](#fn-preview-cover-js-queuerefresh), [follow](#fn-preview-cover-js-follow), [stop](#fn-preview-cover-js-stop), [sync](#fn-preview-cover-js-sync), [core/config.js › configAddChangeListener](core.md#fn-config-js-configaddchangelistener)
-- **Settings:** listens to `clearPreviewCover`
+- **Settings:** listens to `clearPreviewCover`, `enableOledCareMode`
 - **Events:** listens to `focusin`, `resize`, `transitionend`, `playing`, `ytaf-page-update`
 
 <a id="fn-preview-cover-js-updatecover"></a>
@@ -299,24 +328,31 @@ Coalesce navigation events into one hit-test after the layout settles.
 - **Called by:** [at load](#mod-preview-cover-js), [follow](#fn-preview-cover-js-follow)
 - **Browser:** `requestAnimationFrame`
 
+<a id="fn-preview-cover-js-wanted"></a>
+**`wanted()`** · function · L106–108
+
+Whether the fix runs: its switch, or OLED-Care Mode, whose true-black browse page is drawn over every preview on every TV (NicholasBly/youtube-webos#231; foxi69/youtube-webos 2216457).
+
+- **Calls:** [core/config.js › configRead](core.md#fn-config-js-configread)
+- **Called by:** [follow](#fn-preview-cover-js-follow), [sync](#fn-preview-cover-js-sync)
+- **Settings:** reads `clearPreviewCover`, `enableOledCareMode`
+
 <a id="fn-preview-cover-js-follow"></a>
-**`follow(video)`** · function · L103–109
+**`follow(video)`** · function · L111–117
 
 Start following an already-playing inline video or the one that just started.
 
-- **Calls:** [core/config.js › configRead](core.md#fn-config-js-configread), [core/page-state.js › isShortsPage](core.md#fn-page-state-js-isshortspage), [core/page-state.js › isWatchPage](core.md#fn-page-state-js-iswatchpage), [queueRefresh](#fn-preview-cover-js-queuerefresh), [refresh](#fn-preview-cover-js-refresh)
+- **Calls:** [core/page-state.js › isShortsPage](core.md#fn-page-state-js-isshortspage), [core/page-state.js › isWatchPage](core.md#fn-page-state-js-iswatchpage), [queueRefresh](#fn-preview-cover-js-queuerefresh), [refresh](#fn-preview-cover-js-refresh), [wanted](#fn-preview-cover-js-wanted)
 - **Called by:** [at load](#mod-preview-cover-js), [sync](#fn-preview-cover-js-sync)
-- **Settings:** reads `clearPreviewCover`
 - **Browser:** `setInterval`
 
 <a id="fn-preview-cover-js-sync"></a>
-**`sync()`** · function · L112–121
+**`sync()`** · function · L120–129
 
 Handle changes of page or setting without requiring a new playing event.
 
-- **Calls:** [core/config.js › configRead](core.md#fn-config-js-configread), [core/page-state.js › isShortsPage](core.md#fn-page-state-js-isshortspage), [core/page-state.js › isWatchPage](core.md#fn-page-state-js-iswatchpage), [follow](#fn-preview-cover-js-follow), [stop](#fn-preview-cover-js-stop)
+- **Calls:** [core/page-state.js › isShortsPage](core.md#fn-page-state-js-isshortspage), [core/page-state.js › isWatchPage](core.md#fn-page-state-js-iswatchpage), [follow](#fn-preview-cover-js-follow), [stop](#fn-preview-cover-js-stop), [wanted](#fn-preview-cover-js-wanted)
 - **Called by:** [at load](#mod-preview-cover-js)
-- **Settings:** reads `clearPreviewCover`
 - **Browser:** `querySelectorAll`
 
 <a id="mod-rows-ahead-js"></a>

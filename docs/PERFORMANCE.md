@@ -60,6 +60,10 @@ What the table says:
   walked every response for tiles, comments and live chat included; the
   thumbnail fallback scanned every section it could not read. Both now ask
   the text first.
+- **The fancy-letter fix (webOS 5+, 0.8.6 b3) is one `indexOf` miss** on
+  responses without such letters: 3.3 on the 153 KB browse text, 4.7 with
+  one fancy channel name (`features/math-letters.js`, timed on its own; the
+  bench rows move more than that from run to run).
 
 ## Measuring a change
 
@@ -134,6 +138,8 @@ with new evidence.
 | One shared walk for the emoji fix, the thumbnails and DeArrow | They visit different nodes (every text field; thumbnail containers along paths; tiles only) and stop at different places. Merged, each would pay for the widest |
 | Turning the handlers' fields into explicit state objects | The readers are the hot paths, the fields are what some 3,000 test checks pin, and the bundle would grow for no behaviour gained. The states are named in [STATE-MACHINES.md](STATE-MACHINES.md) and the rules run in the tests instead |
 | Remembering which stylesheets the comments fix already scanned | Its startup scans stop once the rules are found, which is the first scan after YouTube's stylesheet loads; repeats happen only after YouTube renames the class, and stop when the stylesheet count holds still |
+| A regex replace over the whole text for the fancy letters (`/\uD835[\uDC00-\uDFFF]/g`) | 241 with one fancy name on the browse text, against 4.7 for the `indexOf` hop from one lead unit to the next |
+| Fixing the fancy letters on the page instead (a `MutationObserver` on `<body>` rewriting text nodes, as foxi69's fork does) | A callback on every change of the page, for something the response text already holds; and the response's own link offsets (`commandRuns`) would no longer match a shorter text |
 | Starting the webOS 3/4 buffer trim timer only while a MediaSource exists | One timer every 5 s over an empty list: nothing a TV can notice, against a new way for the trim to be off when it is needed |
 
 ## Open, in order of expected worth

@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [0.8.6 build 3]
+
+## Fixed
+
++ Channel names and titles written in "fancy" letters (bold, italic, script, double-struck...) showed as empty boxes on webOS 5 and newer, where the official app shows the letters. They now show as plain letters. webOS 3 and 4 are unchanged: the "Emoji + Characters Fix" already draws them there - https://github.com/NicholasBly/youtube-webos/issues/122. @foxi69's fork fixes this too, on the page; this fix works on the data YouTube sends instead, so it costs less and leaves links in descriptions where they were
+
++ Tile previews played as black tiles with sound while OLED-Care Mode was on (webOS 22 and newer): OLED-Care's black background is drawn over the preview. "Fix Black Tile Previews" now always runs while OLED-Care Mode is on, even if you turned it off, and what it clears now wins over OLED-Care's black, which some of OLED-Care's rules used to keep - https://github.com/NicholasBly/youtube-webos/issues/231. The first part is from @foxi69's fork
+
++ webOS 26 TVs upgraded from an older model (LG's Re:New program) were taken for the older webOS, because the user agent keeps the TV's build year. The firmware version is now checked too, and the newer of the two wins, so the webOS 25+ fixes (Force Max Quality's kickstart, the cast block) run on them. From @foxi69's fork
+
 ## [0.8.6 build 2]
 
 ## Fixed

@@ -6,6 +6,7 @@ import { upgradeResponseThumbnails } from '../thumbnail-quality/index.js';
 import { applyDeArrow } from '../dearrow/index.js';
 import { raiseRowsAhead } from '../rows-ahead.js';
 import { dropPlaylistRowPreviews } from '../playlist-previews.js';
+import { MATH_LETTERS_APPLY, plainMathLetters } from '../math-letters.js';
 import { IGNORE_ON_SHORTS } from './constants.js';
 import { detectResponseType } from '../../core/innertube.js';
 import { searchStats } from './search.js';
@@ -68,8 +69,9 @@ function hookedParse(text, reviver) {
 }
 
 /**
- * Parses a large text (with tracking parameters blanked first when Tracking Block is on) and, when
- * it is an InnerTube response, runs the filters on it in place.
+ * Parses a large text (with tracking parameters blanked first when Tracking Block is on, and fancy
+ * letters made plain on webOS 5+) and, when it is an InnerTube response, runs the filters on it in
+ * place.
  */
 function parseAndFilter(text, reviver) {
   const textLength = text.length;
@@ -78,6 +80,8 @@ function parseAndFilter(text, reviver) {
   // stopped at a depth limit. The shape is not known yet, so every text past
   // the size gate is passed through; only InnerTube's carry the key.
   if (cfgFlags.enableTrackingBlock) text = stripTrackingParams(text);
+  // Fancy letters, which no webOS 5+ font draws, as plain ones (math-letters.js).
+  if (MATH_LETTERS_APPLY) text = plainMathLetters(text);
 
   const data = origParse(text, reviver);
   if (!data || typeof data !== 'object') return data;

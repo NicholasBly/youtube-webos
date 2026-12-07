@@ -40,7 +40,7 @@ being rediscovered from the code. Kept by hand, like
 | [DeArrow](#dearrow) | `features/dearrow/` | parsed responses, branding lookups, settings |
 | [Options panel](#options-panel) | `ui/panel/` | the menu key, keys and pointer while open |
 | [Shortcuts](#shortcuts) | `ui/shortcuts/` | `keydown` |
-| [Fix Black Tile Previews](#fix-black-tile-previews) | `features/preview-cover.js` (webOS 22+) | `playing`/`pause`/`ended`/`emptied`/`error`, focus, transitions, resize, page changes, the setting |
+| [Fix Black Tile Previews](#fix-black-tile-previews) | `features/preview-cover.js` (webOS 22+) | `playing`/`pause`/`ended`/`emptied`/`error`, focus, transitions, resize, page changes, the setting, OLED-Care Mode |
 | [Toasts](#toasts) | `ui/toast/index.js` | `showNotification`, timers |
 | [Smaller ones](#smaller-ones) | several | see the table |
 
@@ -277,6 +277,10 @@ resume over two frames). webOS 25 only: `kickstartInProgress`,
   setting: the clock, SponsorBlock and the playback speed's quality cap
   follow the player through it. It exists only while Attached, so it is
   silent off the watch page (the Shorts keep-alive asks the player itself).
+- Settled (`isPlayerQualityKnown`): any named level, even below the video's
+  best: the 4320 preference raises it without a reload. Pushing a video below
+  its best at its first events (tried in 0.8.6 b3 for #236) reloaded it on a
+  webOS 25 simulator and left a 4K video at the screen's 1440p.
 - `isForceEnabled()` is the one answer to "is quality forced now": the
   setting, not an inline preview, not capped by the playback speed
   (`core/speed-cap.js`).
@@ -410,9 +414,14 @@ Per video (`videos`, a Map of videoId to record):
 | Following | `active` is the playing preview's `<video>`, `timer` the 5 s rescan; `cleared` the elements over it that lost their paint |
 | Lookup queued | Following and `frame` set: one lookup in the next frame, however many focus, transition and resize events came |
 
-- `playing` on a browse page with the setting on: Following, with a lookup at
+- "On" below means the setting or OLED-Care Mode (`wanted()`): OLED-Care's
+  true-black page is drawn over every preview, on any TV (#231). The cover's
+  CSS outranks every OLED-Care rule, `#container` included
+  (`tests/unit/preview-cover-css-test.cjs`).
+- `playing` on a browse page with it on: Following, with a lookup at
   once. `pause`, `ended`, `emptied` or `error` of the followed video, a page
-  change to the watch page or Shorts, the setting going off, or a lookup that
+  change to the watch page or Shorts, the setting and OLED-Care Mode both
+  off, or a lookup that
   finds the video paused, ended or gone: Idle, and every element in `cleared`
   gets its paint back.
 - A lookup restyles the page twice (a stylesheet that gives every element
@@ -422,7 +431,7 @@ Per video (`videos`, a Map of videoId to record):
   `ytaf-preview-cover` class only while it is in `cleared`; nothing inside
   the options panel (`.ytaf-ui-container`) is ever in it; a video as big as
   the screen clears nothing.
-- The setting turned on while a preview plays, or a page change back to a
+- The setting or OLED-Care Mode turned on while a preview plays, or a page change back to a
   page with previews: `sync()` finds the playing video and follows it at once.
 
 ## Toasts

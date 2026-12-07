@@ -61,6 +61,50 @@ const t = report.check;
       r.lines.info.join(' | ')
     );
 
+    // A TV upgraded through webOS Re:New keeps the year it was made in the
+    // platform token, while the firmware follows the installed webOS (33.x
+    // webOS 25, 43.x webOS 26). The newer of the two wins (foxi69/youtube-webos
+    // e59cd58). NicholasBly/youtube-webos#236 is a 2023 G3 on firmware 43.21.96.
+    r = detect(
+      base + 'Chrome/120.0.6099.286 Safari/537.36 WebAppManager webOS.TV-2023 _TV_O18/43.21.96'
+    );
+    t(
+      'a 2023 TV on webOS 26 (firmware 43.x): webOS 26 by the firmware, 25+ code applies',
+      r.sb.getWebOSVersion() === 26 && r.sb.isWebOS25() && r.get('simulatorMode') === false,
+      String(r.sb.getWebOSVersion())
+    );
+    r = detect(
+      base + 'Chrome/120.0.6099.286 Safari/537.36 WebAppManager webOS.TV-2025 _TV_O18/43.21.96'
+    );
+    t(
+      'a 2025 TV on webOS 26: webOS 26',
+      r.sb.getWebOSVersion() === 26,
+      String(r.sb.getWebOSVersion())
+    );
+    r = detect(base + 'Chrome/120.0.6099.286 Safari/537.36 WebAppManager _TV_O18/43.21.96');
+    t(
+      'no year, firmware 43.x: webOS 26, not 25',
+      r.sb.getWebOSVersion() === 26 &&
+        r.lines.info.some((l) => /via firmware version: 43\.21\.96/.test(l)),
+      String(r.sb.getWebOSVersion()) + ' ' + r.lines.info.join(' | ')
+    );
+    r = detect(
+      base + 'Chrome/94.0.4606.31 Safari/537.36 WebAppManager webOS.TV-2023 _TV_O18/23.20.55'
+    );
+    t(
+      'a firmware below 33 says nothing about the version: the year decides',
+      r.sb.getWebOSVersion() === 23 && !r.sb.isWebOS25(),
+      String(r.sb.getWebOSVersion())
+    );
+    r = detect(
+      base + 'Chrome/130.0.0.0 Safari/537.36 WebAppManager webOS.TV-2026 _TV_O18/33.10.10'
+    );
+    t(
+      'a year newer than the firmware: the year decides',
+      r.sb.getWebOSVersion() === 26,
+      String(r.sb.getWebOSVersion())
+    );
+
     r = detect(base + 'Safari/537.36 WebAppManager _TV_O18/32.99.1');
     t(
       '_TV_O18 firmware below 33 and no Chrome token: the default 6, with a warning',

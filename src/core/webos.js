@@ -25,39 +25,37 @@ const WEBOS_YEAR_MAP = {
 };
 
 /**
- * The TV's webOS version from the user agent: the platform year, else the firmware (webOS 25), else
- * the Chromium version (the simulators); 6 when nothing matches. Cached.
+ * The TV's webOS version from the user agent: the newer of the platform year and the firmware
+ * (33.x webOS 25, 43.x webOS 26), else the Chromium version (the simulators); 6 when nothing
+ * matches. Cached.
  */
 export function getWebOSVersion() {
   if (cachedWebOSVersion !== undefined) {
     return cachedWebOSVersion;
   }
-
   const ua = window.navigator.userAgent;
-
-  // 1. Check Platform Year
+  // 1. The platform year (from 2022 the version itself, before that the table).
   const platformMatch = ua.match(/webOS\.TV-(\d{4})/);
-  if (platformMatch) {
-    const year = parseInt(platformMatch[1], 10);
-    const version = year >= 2022 ? year - 2000 : WEBOS_YEAR_MAP[year];
-    if (version) {
-      cachedWebOSVersion = version;
-      log.info(`Detected webOS ${cachedWebOSVersion} via platform year: ${year}`);
-      return cachedWebOSVersion;
+  const year = platformMatch ? parseInt(platformMatch[1], 10) : 0;
+  const byYear = year >= 2022 ? year - 2000 : WEBOS_YEAR_MAP[year];
+  // 2. The firmware: 33.x is webOS 25, 43.x webOS 26. It follows the webOS
+  // installed, while a TV upgraded through webOS Re:New (a 2023 G3 on webOS
+  // 26, NicholasBly/youtube-webos#236) keeps the year it was made in the
+  // platform token, and was taken for webOS 23: no webOS 25+ code. Below 33
+  // the major number does not tell the version. (foxi69/youtube-webos e59cd58)
+  const firmwareMatch = ua.match(/_TV_O18\/((\d+)\.\d+\.\d+)/);
+  const major = firmwareMatch ? parseInt(firmwareMatch[2], 10) : 0;
+  const byFirmware = major >= 33 ? 22 + Math.floor(major / 10) : 0;
+  if (byYear || byFirmware) {
+    if (byFirmware > (byYear || 0)) {
+      cachedWebOSVersion = byFirmware;
+      log.info(`Detected webOS ${byFirmware} via firmware version: ${firmwareMatch[1]}`);
+    } else {
+      cachedWebOSVersion = byYear;
+      log.info(`Detected webOS ${byYear} via platform year: ${year}`);
     }
+    return cachedWebOSVersion;
   }
-
-  // 2. Check Firmware Version (Fallback for webOS 25+)
-  const firmwareMatch = ua.match(/_TV_O18\/(\d+\.\d+\.\d+)/);
-  if (firmwareMatch) {
-    const majorVersion = parseInt(firmwareMatch[1].split('.')[0], 10);
-    if (majorVersion >= 33) {
-      cachedWebOSVersion = 25;
-      log.info(`Detected webOS 25 via firmware version: ${firmwareMatch[1]}`);
-      return cachedWebOSVersion;
-    }
-  }
-
   // 3. Fallback: Chrome version detection (for simulator environments)
   const chromeMatch = ua.match(/Chrome\/(\d+)/);
   if (chromeMatch) {

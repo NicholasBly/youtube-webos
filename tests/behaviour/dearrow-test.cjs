@@ -725,6 +725,24 @@ function shown(win, id) {
       shown(p.win, 'custom00001').title
     );
   }
+  // A title in fancy letters reaches DeArrow as plain letters with a zero-width
+  // space after each (features/math-letters.js); the formatter's word lists
+  // ("a", "I") must still match, so it gets them without the spaces.
+  if (modern) {
+    const bold = (s) =>
+      s.replace(/[a-z]/gi, (c) =>
+        String.fromCodePoint((c < 'a' ? 0x1d400 - 65 : 0x1d41a - 97) + c.charCodeAt(0))
+      );
+    const p = boot({ dearrowTitleFormatting: 'title_case' });
+    await wait(50);
+    render(p.win, p.win.JSON.parse(response([tile('norandom001', bold('How I Built A PC'))])));
+    await waitFor(() => /^How/.test(shown(p.win, 'norandom001').title), 2000);
+    t(
+      'Title Case on a title in fancy letters: formatted as the same title in plain ones',
+      shown(p.win, 'norandom001').title === 'How I Built a Pc',
+      JSON.stringify(shown(p.win, 'norandom001').title)
+    );
+  }
   if (modern) {
     const p = boot({ dearrowTitleFormatting: 'title_case', dearrowCrowdTitles: false });
     await wait(50);

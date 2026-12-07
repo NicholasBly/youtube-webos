@@ -223,7 +223,7 @@ export function buildUITweaksPage() {
   if (previewCoverAvailable) {
     playerUITweaks.push(
       createConfigCheckbox('clearPreviewCover'),
-      helpLine('For previews that play sound over a black tile (webOS 22 and newer)')
+      helpLine('For previews that play sound over a black tile. Always on with OLED-Care Mode')
     );
   }
   playerUITweaks.push(

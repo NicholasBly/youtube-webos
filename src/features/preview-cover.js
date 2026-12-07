@@ -99,9 +99,17 @@ function queueRefresh() {
   });
 }
 
+/**
+ * Whether the fix runs: its switch, or OLED-Care Mode, whose true-black browse page is drawn over
+ * every preview on every TV (NicholasBly/youtube-webos#231; foxi69/youtube-webos 2216457).
+ */
+function wanted() {
+  return configRead('clearPreviewCover') || configRead('enableOledCareMode');
+}
+
 /** Start following an already-playing inline video or the one that just started. */
 function follow(video) {
-  if (isWatchPage() || isShortsPage() || !configRead('clearPreviewCover')) return;
+  if (isWatchPage() || isShortsPage() || !wanted()) return;
   active = video;
   refresh();
   // Catch recycled layers even if YouTube did not move focus or restart playback.
@@ -111,7 +119,7 @@ function follow(video) {
 /** Handle changes of page or setting without requiring a new playing event. */
 function sync() {
   stop();
-  if (!configRead('clearPreviewCover') || isWatchPage() || isShortsPage()) return;
+  if (!wanted() || isWatchPage() || isShortsPage()) return;
   for (const video of document.querySelectorAll('video')) {
     if (!video.paused && !video.ended) {
       follow(video);
@@ -149,5 +157,6 @@ if (previewCoverAvailable) {
   }
   window.addEventListener('ytaf-page-update', sync);
   configAddChangeListener('clearPreviewCover', sync);
+  configAddChangeListener('enableOledCareMode', sync);
   sync();
 }

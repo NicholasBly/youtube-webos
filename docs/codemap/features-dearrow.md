@@ -514,7 +514,7 @@ Walks a parsed response breadth first (so videos come in screen order), bounded 
 
 > DeArrow's titles: the crowdsourced one when it is trusted, else YouTube's own, either formatted as Title formatting says by the extension's own formatter (formatter.js; the legacy build has none, and keeps titles as written).
 
-63 lines · imports [core/config.js](core.md#mod-config-js), [features/dearrow/formatter.js](#mod-formatter-js) · imported by [features/dearrow/lookup.js](#mod-lookup-js)
+68 lines · imports [core/config.js](core.md#mod-config-js), [features/dearrow/formatter.js](#mod-formatter-js) · imported by [features/dearrow/lookup.js](#mod-lookup-js)
 
 <a id="fn-titles-js-istrusted"></a>
 **`isTrusted(entry)`** · function, exported · L24–26
@@ -524,7 +524,7 @@ A submission DeArrow would show: not the original, and locked or voted zero or a
 - **Called by:** [features/dearrow/lookup.js › resolveThumb](#fn-lookup-js-resolvethumb), [crowdsourcedTitle](#fn-titles-js-crowdsourcedtitle)
 
 <a id="fn-titles-js-formattitle"></a>
-**`formatTitle(title, isCustom)`** · function · L33–42
+**`formatTitle(title, isCustom)`** · function · L33–47
 
 `title` formatted as Title formatting says, the same for a crowdsourced one (`isCustom`, whose ">" markers keep a word as written) as for YouTube's; resolves with the text.
 
@@ -533,7 +533,7 @@ A submission DeArrow would show: not the original, and locked or voted zero or a
 - **Settings:** reads `dearrowTitleFormatting`, `dearrowCleanEmojis`
 
 <a id="fn-titles-js-crowdsourcedtitle"></a>
-**`crowdsourcedTitle(video)`** · function, exported · L45–49
+**`crowdsourcedTitle(video)`** · function, exported · L50–54
 
 The crowdsourced title the settings let a video show: the top one when it is trusted, else null.
 
@@ -542,7 +542,7 @@ The crowdsourced title the settings let a video show: the top one when it is tru
 - **Settings:** reads `dearrowCrowdTitles`
 
 <a id="fn-titles-js-resolvetitle"></a>
-**`resolveTitle(video)`** · function, async, exported · L56–63
+**`resolveTitle(video)`** · function, async, exported · L61–68
 
 The title a video's tiles should show, or null for YouTube's own: the top crowdsourced one when it is trusted, else the original when formatting changes it.
 

@@ -124,5 +124,10 @@ one gets a rule there.
   edit the source comments, not those files.
 - **Non-ASCII in source** is written as `\uXXXX` escapes (the emoji classes,
   the sentinels), never as literal characters: several are invisible.
+- **A rewrite of the JSON text keeps every string the same length** in UTF-16
+  units: attributed text (descriptions, comments) places its links by
+  `startIndex`/`length` into the string. `math-letters.js` pads with a
+  zero-width space for that reason; code that matches words in a title takes
+  those out first (DeArrow's formatter: `dearrow/titles.js`).
 - **Commit titles on the `test` branch** like "0.8.5 build 2" trigger a test
   build and a pre-release (`.github/workflows/auto-discussion.yml`).

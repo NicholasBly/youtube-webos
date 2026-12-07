@@ -659,7 +659,7 @@
   },
   {
    "path": "core/webos.js",
-   "lines": 95,
+   "lines": 93,
    "header": "The platform: which webOS version this is (from the user agent, cached), whether it is the simulator, and the engine features the modules branch on. Read by the features that differ between webOS 3 and 4, webOS 5 and 6, and webOS 22 onward.",
    "imports": [
     {
@@ -673,6 +673,7 @@
     "core/fetch-timeout.js",
     "features/adblock/flags.js",
     "features/emoji-font/index.js",
+    "features/math-letters.js",
     "features/preview-cover.js",
     "features/return-dislike/constants.js",
     "features/return-dislike/navigation.js",
@@ -1279,7 +1280,7 @@
   },
   {
    "path": "features/adblock/parse-hook.js",
-   "lines": 190,
+   "lines": 194,
    "header": "The JSON.parse hook: classifies each InnerTube response and runs the filters, the thumbnail rewrite and the text fixes over it before the app sees it.",
    "imports": [
     {
@@ -1316,6 +1317,13 @@
      "from": "features/playlist-previews.js",
      "names": [
       "dropPlaylistRowPreviews"
+     ]
+    },
+    {
+     "from": "features/math-letters.js",
+     "names": [
+      "MATH_LETTERS_APPLY",
+      "plainMathLetters"
      ]
     },
     {
@@ -2468,7 +2476,7 @@
   },
   {
    "path": "features/dearrow/titles.js",
-   "lines": 63,
+   "lines": 68,
    "header": "DeArrow's titles: the crowdsourced one when it is trusted, else YouTube's own, either formatted as Title formatting says by the extension's own formatter (formatter.js; the legacy build has none, and keeps titles as written).",
    "imports": [
     {
@@ -3019,6 +3027,35 @@
    ]
   },
   {
+   "path": "features/math-letters.js",
+   "lines": 53,
+   "header": "Fancy \"font\" letters in channel names and titles (bold, italic, script, double-struck...) are Mathematical Alphanumeric Symbols, U+1D400 to 1D7FF, and no webOS font from 5 on has them: they showed as empty boxes where the official app shows letters (NicholasBly/youtube-webos#122). On webOS 3 and 4 the Emoji + Characters Fix draws them with its font, so they are left alone there.\n\nEach one becomes its plain letter or digit (its NFKC form: bold B to B), in the JSON text before it is parsed, by the JSON.parse hook: one native scan of a text without them, which is nearly every text. A character of the block is two UTF-16 units and its plain letter one, so a zero-width space follows the letter: YouTube's attributed texts point into their content by UTF-16 offsets (links, mentions, timestamps), and a shorter text would move every one after a fancy letter. Only this block is touched: a whole-text NFKC would also rewrite full-width letters, superscripts, ligatures and the like, which do show. foxi69/youtube-webos fixes the same issue in the page instead, with an observer of every text change.",
+   "imports": [
+    {
+     "from": "core/webos.js",
+     "names": [
+      "getWebOSVersion"
+     ]
+    }
+   ],
+   "importedBy": [
+    "features/adblock/parse-hook.js"
+   ],
+   "exports": [
+    "MATH_LETTERS_APPLY",
+    "plainMathLetters"
+   ],
+   "atLoad": {
+    "calls": [
+     "core/webos.js#getWebOSVersion"
+    ]
+   },
+   "functions": [
+    "features/math-letters.js#toPlain",
+    "features/math-letters.js#plainMathLetters"
+   ]
+  },
+  {
    "path": "features/playback-speed/controller.js",
    "lines": 239,
    "header": "The playback speed: what it is, changing it, and the audio engine that plays the sound at it. A change reloads the video (loadVideoById at the current position): the engine decides a MediaSource's speed once, when YouTube creates its buffers (vendor/playback-speed/mse-hook.js). Rapid changes within RELOAD_DELAY_MS are one reload.",
@@ -3304,7 +3341,7 @@
   },
   {
    "path": "features/preview-cover.js",
-   "lines": 153,
+   "lines": 162,
    "header": "Fix Black Tile Previews (webOS 22 and newer; the legacy build has preview-cover-absent.js). A tile preview does not play inside the tile: YouTube's one shared player is scaled down onto it, *behind* the browse page. webOS puts decoded video on a hardware plane under the page, so anything the page paints over that spot covers the picture while the sound plays: on some TVs (an LG C2, C4 and CS among them) a preview was sound over a black tile (NicholasBly/youtube-webos#221).\n\nWhile a preview plays, the elements stacked over the middle of its video that paint a background or are an image lose that paint (a class, see preview-cover.css), and get it back when it stops, the page changes or the setting goes off. Layout and the focus ring's shadow are untouched. The stack is looked up when the preview starts, when the focus moves, a transition around the video ends or the window resizes (once per frame however many events), and every RESCAN_MS while it plays, for layers YouTube recycles. A TV whose previews already show finds nothing to clear.\n\nFrom foxi69/youtube-webos#156 (diagnosed on a TV in foxi69/youtube-webos#67), ported in NicholasBly/youtube-webos#229 by valentinBoch, who confirmed the picture on an affected TV. GPL-3.0, as this project.",
    "imports": [
     {
@@ -3350,7 +3387,8 @@
     ],
     "settings": {
      "listen": [
-      "clearPreviewCover"
+      "clearPreviewCover",
+      "enableOledCareMode"
      ]
     },
     "events": {
@@ -3370,6 +3408,7 @@
     "features/preview-cover.js#previewStack",
     "features/preview-cover.js#refresh",
     "features/preview-cover.js#queueRefresh",
+    "features/preview-cover.js#wanted",
     "features/preview-cover.js#follow",
     "features/preview-cover.js#sync"
    ]
@@ -5948,7 +5987,7 @@
   },
   {
    "path": "features/video-quality/quality.js",
-   "lines": 187,
+   "lines": 192,
    "header": "Quality forcing: the yt-player-quality localStorage key the app reads when it creates the player, and the player API for a video that is already playing.",
    "imports": [
     {
@@ -8456,8 +8495,7 @@
     "features/logo-style.js#applyLogoStyle",
     "features/playback-speed/controller.js#createSpeedController.applyReload",
     "features/playback-speed/index.js#isOn",
-    "features/preview-cover.js#follow",
-    "features/preview-cover.js#sync",
+    "features/preview-cover.js#wanted",
     "features/return-dislike/bootstrap.js#bootstrapReturnDislike",
     "features/sponsorblock/bootstrap.js#bootstrapSponsorBlock",
     "features/sponsorblock/labels.js#buildCss",
@@ -9609,15 +9647,16 @@
    "params": "",
    "exported": true,
    "lines": [
-    31,
-    85
+    32,
+    83
    ],
-   "description": "The TV's webOS version from the user agent: the platform year, else the firmware (webOS 25), else the Chromium version (the simulators); 6 when nothing matches. Cached.",
+   "description": "The TV's webOS version from the user agent: the newer of the platform year and the firmware (33.x webOS 25, 43.x webOS 26), else the Chromium version (the simulators); 6 when nothing matches. Cached.",
    "calledBy": [
     "core/webos.js#isLegacyWebOS",
     "core/webos.js#isWebOS25",
     "features/adblock/flags.js#recomputeFilterFlags",
     "features/emoji-font/index.js#(top level)",
+    "features/math-letters.js#(top level)",
     "features/preview-cover.js#(top level)",
     "features/return-dislike/navigation.js#(top level)",
     "ui/panel/pages.js#buildUITweaksPage",
@@ -9631,8 +9670,8 @@
    "params": "",
    "exported": true,
    "lines": [
-    88,
-    90
+    86,
+    88
    ],
    "description": "Whether the TV runs webOS 25 or later.",
    "calls": [
@@ -9650,8 +9689,8 @@
    "params": "",
    "exported": true,
    "lines": [
-    93,
-    95
+    91,
+    93
    ],
    "description": "Whether the TV runs webOS 6 or older (the legacy build's platforms).",
    "calls": [
@@ -12848,8 +12887,8 @@
    "params": "fn",
    "exported": true,
    "lines": [
-    28,
-    30
+    29,
+    31
    ],
    "description": "Sets the step run on every object parsed past the size gate (null: none).",
    "calledBy": [
@@ -12863,8 +12902,8 @@
    "params": "data, textLength",
    "exported": false,
    "lines": [
-    33,
-    37
+    34,
+    38
    ],
    "description": "Debug log for a large response no schema recognised (the fallback filters ran instead).",
    "calledBy": [
@@ -12878,8 +12917,8 @@
    "params": "data, flags",
    "exported": false,
    "lines": [
-    43,
-    47
+    44,
+    48
    ],
    "description": "The legacy emoji rewrite over frameworkUpdates, the one part of a response the content filters never reach.",
    "calls": [
@@ -12896,8 +12935,8 @@
    "params": "text, reviver",
    "exported": false,
    "lines": [
-    59,
-    68
+    60,
+    69
    ],
    "description": "The JSON.parse replacement. Texts under 500 characters (YouTube's many small blobs) go straight to the native parse; the rest through parseAndFilter.",
    "calls": [
@@ -12911,14 +12950,15 @@
    "params": "text, reviver",
    "exported": false,
    "lines": [
-    74,
-    100
+    76,
+    104
    ],
-   "description": "Parses a large text (with tracking parameters blanked first when Tracking Block is on) and, when it is an InnerTube response, runs the filters on it in place.",
+   "description": "Parses a large text (with tracking parameters blanked first when Tracking Block is on, and fancy letters made plain on webOS 5+) and, when it is an InnerTube response, runs the filters on it in place.",
    "calls": [
     "features/adblock/emoji-wrap.js#mayNeedEmojiWork",
     "features/adblock/parse-hook.js#filterSafely",
-    "features/adblock/text-fixes.js#stripTrackingParams"
+    "features/adblock/text-fixes.js#stripTrackingParams",
+    "features/math-letters.js#plainMathLetters"
    ],
    "calledBy": [
     "features/adblock/parse-hook.js#hookedParse"
@@ -12931,8 +12971,8 @@
    "params": "data, textLength, flags, text",
    "exported": false,
    "lines": [
-    106,
-    112
+    110,
+    116
    ],
    "description": "filterResponse, with an error logged instead of thrown: a filter bug must never break YouTube's parse.",
    "calls": [
@@ -12949,8 +12989,8 @@
    "params": "data, textLength, flags, text",
    "exported": false,
    "lines": [
-    122,
-    168
+    126,
+    172
    ],
    "description": "Everything done to a parsed response, in order: the codec filter, Load Rows Ahead, the playlist rows' previews (features/playlist-previews.js), the content filters (by schema, the fallback search, or the guide's nav entries), then the thumbnail upgrade, DeArrow and the emoji wrap. `text` is the JSON the response was parsed from (with its trackingParams blanked when Tracking Block is on), for a pass that can tell from it that it has nothing to do; `textLength` is its length as YouTube sent it.",
    "calls": [
@@ -12979,8 +13019,8 @@
    "params": "",
    "exported": true,
    "lines": [
-    178,
-    190
+    182,
+    194
    ],
    "description": "Installs the hook, once, for the life of the page.\n\nEvery switch that lives on it (ads, Shorts, guest prompts, endcards, trackingParams, the legacy emoji rewrite, the thumbnail upgrade, DeArrow) is a flag in flags.js, and filterResponse stops after the rows-ahead pass (its own switch, Load Rows Ahead) while none of them is on; force-codec's offer filter runs inside it as well.",
    "hooks": [
@@ -15106,7 +15146,7 @@
    "exported": false,
    "lines": [
     33,
-    42
+    47
    ],
    "description": "`title` formatted as Title formatting says, the same for a crowdsourced one (`isCustom`, whose \">\" markers keep a word as written) as for YouTube's; resolves with the text.",
    "calls": [
@@ -15130,8 +15170,8 @@
    "params": "video",
    "exported": true,
    "lines": [
-    45,
-    49
+    50,
+    54
    ],
    "description": "The crowdsourced title the settings let a video show: the top one when it is trusted, else null.",
    "calls": [
@@ -15155,8 +15195,8 @@
    "params": "video",
    "exported": true,
    "lines": [
-    56,
-    63
+    61,
+    68
    ],
    "description": "The title a video's tiles should show, or null for YouTube's own: the top crowdsourced one when it is trusted, else the original when formatting changes it.",
    "calls": [
@@ -15777,6 +15817,39 @@
    },
    "calledBy": [
     "userScript.js#(top level)"
+   ]
+  },
+  {
+   "id": "features/math-letters.js#toPlain",
+   "name": "toPlain",
+   "kind": "function",
+   "params": "ch",
+   "exported": false,
+   "lines": [
+    28,
+    32
+   ],
+   "description": "The plain form of one character of the block, two UTF-16 units long; a reserved one as it is.",
+   "calledBy": [
+    "features/math-letters.js#plainMathLetters"
+   ]
+  },
+  {
+   "id": "features/math-letters.js#plainMathLetters",
+   "name": "plainMathLetters",
+   "kind": "function",
+   "params": "text",
+   "exported": true,
+   "lines": [
+    39,
+    53
+   ],
+   "description": "`text` with every character of the block as its plain letter, or `text` itself when it has none. It hops from one lead unit to the next with indexOf: a regular expression would read the whole text again (about half a parse for one fancy name in a browse response).",
+   "calls": [
+    "features/math-letters.js#toPlain"
+   ],
+   "calledBy": [
+    "features/adblock/parse-hook.js#parseAndFilter"
    ]
   },
   {
@@ -16466,28 +16539,48 @@
    ]
   },
   {
+   "id": "features/preview-cover.js#wanted",
+   "name": "wanted",
+   "kind": "function",
+   "params": "",
+   "exported": false,
+   "lines": [
+    106,
+    108
+   ],
+   "description": "Whether the fix runs: its switch, or OLED-Care Mode, whose true-black browse page is drawn over every preview on every TV (NicholasBly/youtube-webos#231; foxi69/youtube-webos 2216457).",
+   "calls": [
+    "core/config.js#configRead"
+   ],
+   "settings": {
+    "read": [
+     "clearPreviewCover",
+     "enableOledCareMode"
+    ]
+   },
+   "calledBy": [
+    "features/preview-cover.js#follow",
+    "features/preview-cover.js#sync"
+   ]
+  },
+  {
    "id": "features/preview-cover.js#follow",
    "name": "follow",
    "kind": "function",
    "params": "video",
    "exported": false,
    "lines": [
-    103,
-    109
+    111,
+    117
    ],
    "description": "Start following an already-playing inline video or the one that just started.",
    "calls": [
-    "core/config.js#configRead",
     "core/page-state.js#isShortsPage",
     "core/page-state.js#isWatchPage",
     "features/preview-cover.js#queueRefresh",
-    "features/preview-cover.js#refresh"
+    "features/preview-cover.js#refresh",
+    "features/preview-cover.js#wanted"
    ],
-   "settings": {
-    "read": [
-     "clearPreviewCover"
-    ]
-   },
    "browser": [
     "setInterval"
    ],
@@ -16503,22 +16596,17 @@
    "params": "",
    "exported": false,
    "lines": [
-    112,
-    121
+    120,
+    129
    ],
    "description": "Handle changes of page or setting without requiring a new playing event.",
    "calls": [
-    "core/config.js#configRead",
     "core/page-state.js#isShortsPage",
     "core/page-state.js#isWatchPage",
     "features/preview-cover.js#follow",
-    "features/preview-cover.js#stop"
+    "features/preview-cover.js#stop",
+    "features/preview-cover.js#wanted"
    ],
-   "settings": {
-    "read": [
-     "clearPreviewCover"
-    ]
-   },
    "browser": [
     "querySelectorAll"
    ],
@@ -21420,10 +21508,10 @@
    "params": "",
    "exported": false,
    "lines": [
-    19,
-    27
+    24,
+    32
    ],
-   "description": "True once the player reports any negotiated quality (see KNOWN_QUALITIES).",
+   "description": "True once the player reports any negotiated quality (see KNOWN_QUALITIES), even below the video's best: the 4320 preference raises it without a reload. 0.8.6 b3 pushed a video below its best at its first events (for #236); on a webOS 25 simulator that reloaded the video and left a 4K video at the screen's 1440p.",
    "calledBy": [
     "features/video-quality/quality.js#setQualityOnPlayer",
     "features/video-quality/quality.js#settleVideo"
@@ -21436,8 +21524,8 @@
    "params": "inner",
    "exported": false,
    "lines": [
-    30,
-    32
+    35,
+    37
    ],
    "description": "The 4320/4320 pair this module writes: the app's own preference is any other.",
    "calledBy": [
@@ -21452,8 +21540,8 @@
    "params": "record",
    "exported": false,
    "lines": [
-    35,
-    42
+    40,
+    47
    ],
    "description": "The quality pair inside a stored record (its `data` is a JSON string), or null.",
    "calledBy": [
@@ -21468,8 +21556,8 @@
    "params": "",
    "exported": true,
    "lines": [
-    49,
-    69
+    54,
+    74
    ],
    "description": "Stores the 4320 pair, unless ours is there with more than RENEW_BEFORE_MS left. Read every time: the app stores its own pair whenever the viewer picks a quality.",
    "calls": [
@@ -21492,8 +21580,8 @@
    "params": "",
    "exported": true,
    "lines": [
-    76,
-    82
+    81,
+    87
    ],
    "description": "The setting turned off: removes the 4320 preference written above, so the app chooses the quality itself again. A preference of any other shape is the app's own and stays.",
    "calls": [
@@ -21513,8 +21601,8 @@
    "params": "",
    "exported": true,
    "lines": [
-    88,
-    122
+    93,
+    127
    ],
    "description": "Asks the player for the highest quality, unless it already plays at it; says whether that was an upgrade and to what.",
    "calls": [
@@ -21533,8 +21621,8 @@
    "params": "result",
    "exported": true,
    "lines": [
-    128,
-    142
+    133,
+    147
    ],
    "description": "Toasts the new quality half a second after an upgrade (dropped when the watch page was left meanwhile).",
    "calls": [
@@ -21552,8 +21640,8 @@
    "params": "videoId, force",
    "exported": true,
    "lines": [
-    145,
-    148
+    150,
+    153
    ],
    "description": "Marks the video settled when the player already reports a quality; else runs `force(videoId)`.",
    "calls": [
@@ -21570,8 +21658,8 @@
    "params": "videoId",
    "exported": true,
    "lines": [
-    151,
-    187
+    156,
+    192
    ],
    "description": "A video already playing without a quality: pause, force, resume.",
    "calls": [
@@ -28401,10 +28489,12 @@
     "ui/styles/html-classes.js#(top level)"
    ],
    "listen": [
+    "features/preview-cover.js#(top level)",
     "ui/panel/controls/cycle-row.js#createOpacityControl",
     "ui/styles/html-classes.js#initHtmlClasses"
    ],
    "read": [
+    "features/preview-cover.js#wanted",
     "ui/panel/controls/cycle-row.js#createOpacityControl.sync",
     "ui/styles/html-classes.js#syncOledShelfOpacity"
    ]
@@ -28470,8 +28560,7 @@
     "features/preview-cover.js#(top level)"
    ],
    "read": [
-    "features/preview-cover.js#follow",
-    "features/preview-cover.js#sync"
+    "features/preview-cover.js#wanted"
    ],
    "other": [
     "ui/panel/pages.js#buildUITweaksPage"

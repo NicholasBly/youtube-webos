@@ -145,31 +145,31 @@ The player's state change: published as yt-player-state-change for the clock and
 
 > Quality forcing: the yt-player-quality localStorage key the app reads when it creates the player, and the player API for a video that is already playing.
 
-187 lines · imports [ui/toast/index.js](ui-toast.md#mod-index-js), [features/video-quality/state.js](#mod-state-js), [features/video-quality/log.js](#mod-log-js), [core/yt-storage.js](core.md#mod-yt-storage-js), [core/player-state.js](core.md#mod-player-state-js) · imported by [features/video-quality/index.js](#mod-index-js), [features/video-quality/player-state.js](#mod-player-state-js)
+192 lines · imports [ui/toast/index.js](ui-toast.md#mod-index-js), [features/video-quality/state.js](#mod-state-js), [features/video-quality/log.js](#mod-log-js), [core/yt-storage.js](core.md#mod-yt-storage-js), [core/player-state.js](core.md#mod-player-state-js) · imported by [features/video-quality/index.js](#mod-index-js), [features/video-quality/player-state.js](#mod-player-state-js)
 
 <a id="fn-quality-js-isplayerqualityknown"></a>
-**`isPlayerQualityKnown()`** · function · L19–27
+**`isPlayerQualityKnown()`** · function · L24–32
 
-True once the player reports any negotiated quality (see KNOWN_QUALITIES).
+True once the player reports any negotiated quality (see KNOWN_QUALITIES), even below the video's best: the 4320 preference raises it without a reload. 0.8.6 b3 pushed a video below its best at its first events (for #236); on a webOS 25 simulator that reloaded the video and left a 4K video at the screen's 1440p.
 
 - **Called by:** [setQualityOnPlayer](#fn-quality-js-setqualityonplayer), [settleVideo](#fn-quality-js-settlevideo)
 
 <a id="fn-quality-js-isforcedpair"></a>
-**`isForcedPair(inner)`** · function · L30–32
+**`isForcedPair(inner)`** · function · L35–37
 
 The 4320/4320 pair this module writes: the app's own preference is any other.
 
 - **Called by:** [clearLocalStorageQuality](#fn-quality-js-clearlocalstoragequality), [setLocalStorageQuality](#fn-quality-js-setlocalstoragequality)
 
 <a id="fn-quality-js-pairof"></a>
-**`pairOf(record)`** · function · L35–42
+**`pairOf(record)`** · function · L40–47
 
 The quality pair inside a stored record (its `data` is a JSON string), or null.
 
 - **Called by:** [clearLocalStorageQuality](#fn-quality-js-clearlocalstoragequality), [setLocalStorageQuality](#fn-quality-js-setlocalstoragequality)
 
 <a id="fn-quality-js-setlocalstoragequality"></a>
-**`setLocalStorageQuality()`** · function, exported · L49–69
+**`setLocalStorageQuality()`** · function, exported · L54–74
 
 Stores the 4320 pair, unless ours is there with more than RENEW_BEFORE_MS left. Read every time: the app stores its own pair whenever the viewer picks a quality.
 
@@ -177,7 +177,7 @@ Stores the 4320 pair, unless ours is there with more than RENEW_BEFORE_MS left. 
 - **Called by:** [features/video-quality/index.js (at load)](#mod-index-js), [features/video-quality/index.js › initVideoQuality](#fn-index-js-initvideoquality), [features/video-quality/player-state.js › handleStateChange](#fn-player-state-js-handlestatechange)
 
 <a id="fn-quality-js-clearlocalstoragequality"></a>
-**`clearLocalStorageQuality()`** · function, exported · L76–82
+**`clearLocalStorageQuality()`** · function, exported · L81–87
 
 The setting turned off: removes the 4320 preference written above, so the app chooses the quality itself again. A preference of any other shape is the app's own and stays.
 
@@ -185,7 +185,7 @@ The setting turned off: removes the 4320 preference written above, so the app ch
 - **Called by:** [features/video-quality/index.js (at load)](#mod-index-js)
 
 <a id="fn-quality-js-setqualityonplayer"></a>
-**`setQualityOnPlayer()`** · function, exported · L88–122
+**`setQualityOnPlayer()`** · function, exported · L93–127
 
 Asks the player for the highest quality, unless it already plays at it; says whether that was an upgrade and to what.
 
@@ -193,7 +193,7 @@ Asks the player for the highest quality, unless it already plays at it; says whe
 - **Called by:** [features/video-quality/player-state.js › handleStateChange](#fn-player-state-js-handlestatechange), [interceptAndUpgradeQuality](#fn-quality-js-interceptandupgradequality)
 
 <a id="fn-quality-js-notifyifupgraded"></a>
-**`notifyIfUpgraded(result)`** · function, exported · L128–142
+**`notifyIfUpgraded(result)`** · function, exported · L133–147
 
 Toasts the new quality half a second after an upgrade (dropped when the watch page was left meanwhile).
 
@@ -201,7 +201,7 @@ Toasts the new quality half a second after an upgrade (dropped when the watch pa
 - **Called by:** [features/video-quality/player-state.js › handleStateChange](#fn-player-state-js-handlestatechange), [interceptAndUpgradeQuality](#fn-quality-js-interceptandupgradequality)
 
 <a id="fn-quality-js-settlevideo"></a>
-**`settleVideo(videoId, force)`** · function, exported · L145–148
+**`settleVideo(videoId, force)`** · function, exported · L150–153
 
 Marks the video settled when the player already reports a quality; else runs `force(videoId)`.
 
@@ -209,7 +209,7 @@ Marks the video settled when the player already reports a quality; else runs `fo
 - **Called by:** [features/video-quality/player-state.js › handleStateChange](#fn-player-state-js-handlestatechange)
 
 <a id="fn-quality-js-interceptandupgradequality"></a>
-**`interceptAndUpgradeQuality(videoId)`** · function, exported · L151–187
+**`interceptAndUpgradeQuality(videoId)`** · function, exported · L156–192
 
 A video already playing without a quality: pause, force, resume.
 

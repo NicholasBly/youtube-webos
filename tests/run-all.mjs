@@ -87,6 +87,8 @@ const full = [
   test(null, 'tests/unit/adblock-search-test.cjs'),
   test(null, 'tests/unit/adblock-flags-test.cjs'),
   test(null, 'tests/unit/emoji-font-test.cjs'),
+  test(null, 'tests/unit/math-letters-test.cjs'),
+  test(null, 'tests/unit/preview-cover-css-test.cjs'),
   test(null, 'tests/unit/fetch-registry-test.cjs'),
   test(null, 'tests/unit/toast-test.cjs'),
   test(null, 'tests/unit/shortcut-actions-test.cjs'),

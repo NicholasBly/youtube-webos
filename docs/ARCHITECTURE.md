@@ -140,7 +140,8 @@ flowchart TD
   P[JSON.parse text] --> S{string of 500+ chars?}
   S -- no --> N[native parse, return]
   S -- yes --> T[Tracking Block on: blank trackingParams in the text]
-  T --> Q[native parse]
+  T --> M[webOS 5+: fancy letters to plain ones in the text]
+  M --> Q[native parse]
   Q --> Q2[Playback Speed on: switch on YouTube's Speed button]
   Q2 --> R{InnerTube response?<br/>responseContext, playerResponse<br/>or continuationContents}
   R -- no --> X[return]
@@ -165,6 +166,7 @@ character class), since a walk costs about as much as the parse itself:
 | Pass | Asks the text for | Skips |
 | --- | --- | --- |
 | Tracking Block (`text-fixes.js`) | `"trackingParams"` | the rewrite of the text |
+| Fancy letters (`features/math-letters.js`, webOS 5+) | the lead unit `\uD835` of U+1D400-1D7FF | the rewrite of the text |
 | Legacy emoji fix (`emoji-wrap.js` `mayNeedEmojiWork`) | an emoji, a sentinel, or either as a `\u` escape | the emoji walk of every item |
 | DeArrow (`dearrow/index.js` `applyDeArrow`) | `"tileRenderer"` | the walk for tiles |
 | Thumbnail fallback scan (`thumbnail-quality/dispatch.js` `worthScanning`) | `i.ytimg.com`, and only when a scan is about to run | the bounded scans |

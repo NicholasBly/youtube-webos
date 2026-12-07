@@ -1,5 +1,8 @@
-/* Clear the background without changing layout or the tile's focus shadow. */
-html body .ytaf-preview-cover.ytaf-preview-cover {
+/* Clear the background without changing layout or the tile's focus shadow.
+   The :not() of an ID no element has adds an ID's weight, so this wins over
+   every OLED-Care Mode rule (global.css, html.ytaf-oled #container among
+   them), which paints black with !important too (#231). */
+html body .ytaf-preview-cover.ytaf-preview-cover:not(#ytaf-none) {
   background-color: transparent !important;
   background-image: none !important;
 }

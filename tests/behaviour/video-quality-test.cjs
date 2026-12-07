@@ -369,6 +369,18 @@ const controlsHidden = (d) => d.body.classList.contains('ytaf-hide-controls');
       player.calls.range.length === 0,
       JSON.stringify(player.calls.range)
     );
+    // Below its best level (large of hd1080) at its first events too: the
+    // 4320 preference raises it by itself. Pushing it there (0.8.6 b3 for #236)
+    // reloaded the video on a webOS 25 simulator and left a 4K video at the
+    // screen's 1440p, where the preference alone plays 2160p.
+    player.fire(3);
+    player.fire(1);
+    await wait(40);
+    t(
+      'a new video below its best level at its first events: not paused, not pushed',
+      player.calls.range.length === 0 && player.calls.pause === 0,
+      JSON.stringify(player.calls)
+    );
   }
 
   // ---- forcing off: the shared event still fires, nothing else ---------------

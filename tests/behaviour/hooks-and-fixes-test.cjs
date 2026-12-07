@@ -439,6 +439,23 @@ function commentsFixPage() {
       await wait(30);
       t('switched off again: the layer gets its look back', !cleared(off.layer));
 
+      // OLED-Care Mode paints the browse page true black over every preview,
+      // on every TV: the fix runs while it is on, whatever its own switch says
+      // (NicholasBly/youtube-webos#231; foxi69/youtube-webos 2216457).
+      const oled = previewPage({ clearPreviewCover: false, enableOledCareMode: true });
+      play(oled);
+      await wait(30);
+      t('OLED-Care Mode on, the switch off: the preview is cleared anyway', cleared(oled.layer));
+      await showPanel(oled.win);
+      const oledBox = panelCheckbox(oled.win, 'OLED-Care Mode (True Black UI)');
+      t('setup: OLED-Care Mode on the panel, on', !!oledBox && oledBox.checked === true);
+      oledBox.click();
+      await wait(30);
+      t(
+        'OLED-Care Mode turned off, the switch off: the layer gets its look back',
+        !cleared(oled.layer)
+      );
+
       // A video as big as the screen is the watch page's, not a preview.
       const full = previewPage({});
       full.video.getBoundingClientRect = () => ({
@@ -693,6 +710,50 @@ function commentsFixPage() {
       ),
       S(home)
     );
+  }
+
+  // ---- fancy letters in names and titles: plain ones (NicholasBly/youtube-webos#122) ----
+  {
+    const bold = '𝐁𝐨𝐥𝐝'; // bold "Bold"
+    const ZW = '​';
+    const response = () =>
+      JSON.stringify({
+        responseContext: { _pad: 'x'.repeat(600) },
+        contents: {
+          channel: { title: { runs: [{ text: bold + ' Channel' }] } },
+          // An attributed text: the link's offsets count UTF-16 units of `content`.
+          description: {
+            content: bold + ' see example.com now',
+            commandRuns: [{ startIndex: 13, length: 11, onTap: {} }]
+          }
+        }
+      });
+    const engines = flavour === 'modern' ? ['webos22'] : ['webos3', 'webos6'];
+    for (const ua of engines) {
+      const { win } = createPage({ raf: 'timeout', ua });
+      const out = win.JSON.parse(response());
+      const name = out.contents.channel.title.runs[0].text;
+      const desc = out.contents.description;
+      const link = desc.content.substr(desc.commandRuns[0].startIndex, desc.commandRuns[0].length);
+      if (ua === 'webos3') {
+        t(
+          'webOS 3/4: left to the Emoji + Characters Fix, untouched',
+          name === bold + ' Channel',
+          JSON.stringify(name)
+        );
+      } else {
+        t(
+          `${ua}: a fancy channel name reads in plain letters`,
+          name === 'B' + ZW + 'o' + ZW + 'l' + ZW + 'd' + ZW + ' Channel',
+          JSON.stringify(name)
+        );
+        t(
+          `${ua}: a link after fancy letters still covers its own text`,
+          link === 'example.com',
+          JSON.stringify(link)
+        );
+      }
+    }
   }
 
   report.finish();
