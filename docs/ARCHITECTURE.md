@@ -86,9 +86,10 @@ feature module registers its listeners while it is imported:
 flowchart TD
   A[polyfills.js<br/>legacy only] --> B[dev/perf-mon.js<br/>perf builds only]
   B --> C[whatwg-fetch<br/>legacy only]
-  C --> D[feature modules imported<br/>return-dislike, video-quality, ui, sponsorblock,<br/>emoji-font, screensaver-fix, comments-fix, watch,<br/>lang-settings-fix: each registers its listeners]
+  C --> D[feature modules imported<br/>return-dislike, video-quality, ui, sponsorblock,<br/>emoji-font, screensaver-fix, app-quality-fix,<br/>preview-cover, comments-fix, watch,<br/>lang-settings-fix: each registers its listeners]
   D --> E[global hooks installed<br/>JSON.parse, JSON.stringify, codec hooks,<br/>buffer limit on webOS 3/4]
-  E --> F[initLogoStyle, startTrackingBlock]
+  E --> E2[the first home screen, asked for before the hooks,<br/>filtered: adblock/early-browse.js]
+  E2 --> F[initLogoStyle, startTrackingBlock]
   F --> G[launch params: account-selector bypass<br/>webOSRelaunch listener]
   G --> H[webOS 25: cast wake-up block]
 ```
@@ -100,7 +101,11 @@ flowchart TD
 3. **The feature modules.** Importing one registers its page and setting
    listeners; the order of these imports is the order those listeners run in.
 4. **The global hooks**, once every module has loaded (the codec filter runs
-   inside the parse hook, so it must exist first).
+   inside the parse hook, so it must exist first). YouTube's page asks for Home
+   from an inline script that runs before webOS injects this one, so that one
+   answer never went through the hook: `adblock/early-browse.js` puts it
+   through when it is still on its way, and has YouTube load Home once more
+   when it was already drawn (after switching accounts).
 5. **Launch handling**: the account-selector bypass for a launch with
    parameters, and the `webOSRelaunch` listener (the app was opened again while
    running, for example from a voice search). A relaunch without a target
@@ -121,7 +126,7 @@ and the browser:
 | `JSON.stringify` | `features/adblock/stringify-hook.ts` | Outgoing player requests: marks them `isInlinePlaybackNoAd` while Ad Blocking is on. |
 | `window.fetch` | `hooks/fetch.ts` (`FetchRegistry`) | Listeners can see and cancel requests: Tracking Block cancels telemetry. Without listeners the original fetch is called directly. |
 | `window.fetch` (second wrapper) | `features/block-webos-cast.ts` | webOS 25: fails the request that wakes the cast receiver. A plain string check, not a registry listener, so other requests stay on the fast path. |
-| `XMLHttpRequest.prototype.open/send` | `features/adblock/tracking-block.js` | Tracking Block: telemetry XHRs go to an empty `data:` URL. |
+| `XMLHttpRequest.prototype.open/send` | `features/adblock/tracking-block.js` | Tracking Block: telemetry XHRs go to an empty answer (a Blob URL: `data:` fails on webOS 3 to 5). |
 | `resolveCommand` on YouTube's app object | `hooks/resolve-command.ts` | `features/lang-settings-fix.ts`: a language change in YouTube's settings is written to the `PREF` cookie and the page reloads, which the TV app does not do by itself. |
 | `MediaSource.isTypeSupported`, `HTMLMediaElement.prototype.canPlayType` | `features/force-codec/hooks.js` | Force Video Codec: declines the codecs the setting rules out. |
 | `MediaSource.prototype.addSourceBuffer`, `SourceBuffer.prototype.appendBuffer`, `URL.createObjectURL` | `hooks/buffer-limit.js` | webOS 3/4: trims already-played video from the buffers so the TV does not run out of memory. |
@@ -140,7 +145,8 @@ flowchart TD
   P[JSON.parse text] --> S{string of 500+ chars?}
   S -- no --> N[native parse, return]
   S -- yes --> T[Tracking Block on: blank trackingParams in the text]
-  T --> M[webOS 5+: fancy letters to plain ones in the text]
+  T --> T2[Force Max Quality on: a preview that opens its video<br/>has it loaded, not carried on, in the text]
+  T2 --> M[webOS 5+: fancy letters to plain ones in the text]
   M --> Q[native parse]
   Q --> Q2[Playback Speed on: switch on YouTube's Speed button]
   Q2 --> R{InnerTube response?<br/>responseContext, playerResponse<br/>or continuationContents}
@@ -166,9 +172,10 @@ character class), since a walk costs about as much as the parse itself:
 | Pass | Asks the text for | Skips |
 | --- | --- | --- |
 | Tracking Block (`text-fixes.js`) | `"trackingParams"` | the rewrite of the text |
+| Previews that open their video (`text-fixes.js`, with Force Max Quality) | `"forceSeamlessAutotransition"` | the rewrite of the text |
 | Fancy letters (`features/math-letters.js`, webOS 5+) | the lead unit `\uD835` of U+1D400-1D7FF | the rewrite of the text |
 | Legacy emoji fix (`emoji-wrap.js` `mayNeedEmojiWork`) | an emoji, a sentinel, or either as a `\u` escape | the emoji walk of every item |
-| DeArrow (`dearrow/index.js` `applyDeArrow`) | `"tileRenderer"` | the walk for tiles |
+| DeArrow (`dearrow/index.js` `applyDeArrow`) | `"tileRenderer"`, `"lockupViewModel"` (the newer tiles) | the walk for tiles |
 | Thumbnail fallback scan (`thumbnail-quality/dispatch.js` `worthScanning`) | `i.ytimg.com`, and only when a scan is about to run | the bounded scans |
 
 ## Pages, videos and the player
@@ -192,6 +199,11 @@ character class), since a walk costs about as much as the parse itself:
   keep-alive, the chapter skip). Those events carry `SYNTHETIC_KEY_FLAG`, so
   the shortcut router and the panel ignore them.
 
+- **The TV itself**: `features/screensaver-fix/tv-power.js` asks webOS's power
+  service, through `PalmServiceBridge`, to be told before each screensaver, and
+  holds it off while a video plays. The one call to a TV service; best effort,
+  as a TV may refuse it.
+
 ## Settings
 
 - `core/config-options.js` declares every setting: key, default, label. The
@@ -206,6 +218,9 @@ character class), since a walk costs about as much as the parse itself:
   (`ui/styles/html-classes.js`: `ytaf-theme-red`, `ytaf-oled`,
   `ytaf-remove-borders` for Liquid Glass, `ytaf-fix-titles`) that the
   stylesheets select on, so a change of setting is one class toggle.
+- `ytaf-quality-stripped` on `<html>` is no setting's own class: it is there
+  while Remove Black Text Boxes has taken YouTube's low-memory class off
+  `<body>` (`features/app-quality-fix.js`).
 - A setting from an older build that this one does not have is dropped on the
   next write (`buildConfig`).
 
@@ -296,6 +311,10 @@ and look for breaks of them when optimising:
   tests, builds both .ipk files (legacy and webOS 22+) with the build number
   in them, puts them on a pre-release
   (`v0.8.5-b2`) and posts the links in the "0.8.5 test builds" discussion.
+- Homebrew Channel: `.github/workflows/build_repo.yml` rewrites `repo.json`
+  (both packages) and `repo-webos22.json` (the webOS 22+ one under the id it
+  installs as, which Homebrew Channel needs to launch and update it) on every
+  full release.
 
 ### For AI agents
 

@@ -32,12 +32,18 @@ export const cfgFlags = {
   hideEndcards: false,
   upgradeThumbnails: false,
   enableRowsAhead: false,
-  enableDeArrow: false
+  enableDeArrow: false,
+  forceMaxQuality: false
 };
 
 // cfgFlags with the legacy emoji fix off: what the filters get for a response
 // whose text holds nothing the fix would change (parse-hook.js).
 export const cfgFlagsNoEmoji = Object.assign({}, cfgFlags);
+
+// The other way round, every filter off but the legacy emoji fix: for the
+// responses the Shorts player gets unfiltered, whose text still needs its
+// emoji wrapped (parse-hook.js).
+export const cfgFlagsEmojiOnly = Object.assign({}, cfgFlags);
 
 // Called after every recompute: what has to follow the flags outside the hook.
 const flagListeners = [];
@@ -48,7 +54,7 @@ export function onFlagsChange(fn) {
 }
 
 /**
- * Recomputes cfgFlags, cfgFlagsNoEmoji and filterState from the settings, then calls the
+ * Recomputes cfgFlags, its two variants and filterState from the settings, then calls the
  * onFlagsChange listeners. Runs at load and on every change of a key in CONFIG_KEYS.
  */
 function recomputeFilterFlags() {
@@ -71,8 +77,10 @@ function recomputeFilterFlags() {
   cfgFlags.upgradeThumbnails = !!cfgSnapshot[CONFIG_KEYS.THUMBNAILS];
   // DeArrow's titles and thumbnails (features/dearrow), after the thumbnail pass.
   cfgFlags.enableDeArrow = !!cfgSnapshot[CONFIG_KEYS.DEARROW];
-  // Rows ahead is not a filter: it runs before the filter gate in parse-hook.js.
+  // Not filters: rows ahead runs before the filter gate in parse-hook.js, and Force Max Quality's
+  // pass over the text (the previews that open their video) before the parse.
   cfgFlags.enableRowsAhead = !!cfgSnapshot[CONFIG_KEYS.ROWS_AHEAD];
+  cfgFlags.forceMaxQuality = !!cfgSnapshot[CONFIG_KEYS.MAX_QUALITY];
 
   // The other content filters count only with Ad Blocking on (above), so it
   // and the endcards stand for all of them.
@@ -81,6 +89,7 @@ function recomputeFilterFlags() {
     filterState.anyContentFilterButEmoji || cfgFlags.enableLegacyEmojiFix;
   Object.assign(cfgFlagsNoEmoji, cfgFlags);
   cfgFlagsNoEmoji.enableLegacyEmojiFix = false;
+  cfgFlagsEmojiOnly.enableLegacyEmojiFix = cfgFlags.enableLegacyEmojiFix;
   filterState.anyFilterEnabled = !!(
     filterState.anyContentFilter ||
     cfgFlags.enableTrackingBlock ||

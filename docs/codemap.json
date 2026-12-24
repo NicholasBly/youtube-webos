@@ -21,7 +21,7 @@
   },
   {
    "path": "core/config-options.js",
-   "lines": 284,
+   "lines": 285,
    "header": "Every setting the app knows about, with its default and the label the options panel shows, plus the value tables the cycle controls choose from. An option's `upgrade(stored)` turns a value an older build stored into this build's (core/config.js applies it when the settings load).",
    "imports": [
     {
@@ -61,7 +61,7 @@
   },
   {
    "path": "core/config.js",
-   "lines": 168,
+   "lines": 173,
    "header": "Persisted settings: one localStorage entry, read into memory once, written back debounced, with change listeners per key. The option tables themselves live in config-options.js and are re-exported here so callers import one module.",
    "imports": [
     {
@@ -80,6 +80,7 @@
    "importedBy": [
     "core/per-video.js",
     "features/adblock/flags.js",
+    "features/app-quality-fix.js",
     "features/auto-login/index.js",
     "features/auto-login/previews.js",
     "features/auto-login/whos-watching.js",
@@ -149,7 +150,8 @@
     "events": {
      "listen": [
       "beforeunload",
-      "pagehide"
+      "pagehide",
+      "visibilitychange"
      ]
     }
    },
@@ -201,8 +203,10 @@
    "header": "DOM helpers shared by the features: the cached <video> lookup, waiting for a node to appear, and a plain debounce.",
    "imports": [],
    "importedBy": [
+    "features/app-quality-fix.js",
     "features/return-dislike/panel-observer.js",
     "features/screensaver-fix/index.js",
+    "features/screensaver-fix/tv-power.js",
     "features/sponsorblock/bar.js",
     "features/sponsorblock/index.js",
     "features/video-quality/index.js",
@@ -284,7 +288,7 @@
   },
   {
    "path": "core/innertube.js",
-   "lines": 161,
+   "lines": 171,
    "header": "The InnerTube response shapes the TV app uses: how to tell the kinds of response apart, where each keeps its content, and the item lists a section can hold. Shared by the adblock filters and the thumbnail rewrite, which must agree on where a response keeps its content.",
    "imports": [],
    "importedBy": [
@@ -311,7 +315,7 @@
   },
   {
    "path": "core/launch.js",
-   "lines": 120,
+   "lines": 131,
    "header": "Launch-URL handling, kept apart from the rest of core/.\n\nindex.js is the tiny bootstrap page that only redirects to youtube.com/tv, so these two functions live here rather than in core/dom.js or remote.js - importing those would drag their module-level side effects onto a page with no YouTube in it.",
    "imports": [
     {
@@ -416,6 +420,7 @@
     "features/adblock/parse-hook.js",
     "features/preview-cover.js",
     "features/screensaver-fix/index.js",
+    "features/screensaver-fix/tv-power.js",
     "features/video-quality/index.js",
     "features/watch/index.js",
     "ui/panel/panel.js",
@@ -550,16 +555,18 @@
   },
   {
    "path": "core/selectors.js",
-   "lines": 98,
+   "lines": 104,
    "header": "Class names, ids and tag names YouTube's leanback app puts on the page. Everything that has to recognise a page, the player or a control goes through this one table, so a YouTube markup change is fixed here and nowhere else. Six-letter tokens are YouTube's obfuscated class names and change the most; the comment says what each was observed to be. The app's own ids and classes (ytaf-*, ryd-*) stay with the feature that creates them, and Return YouTube Dislike keeps its panel-internal selectors in its own table.\n\nRead an entry as SELECTORS.NAME, pass it on, iterate it or put it in a template string, but do not call a method on it directly (SELECTORS.NAME.map(...), SELECTORS.NAME.toUpperCase()): the minifier then keeps the whole table in the bundle instead of inlining the entries used.",
    "imports": [],
    "importedBy": [
     "core/page-state.js",
+    "features/adblock/early-browse.js",
     "features/auto-login/whos-watching.js",
     "features/comments-fix.js",
     "features/dearrow/sweep.js",
     "features/emoji-font/text-nodes.js",
     "features/playback-speed/index.js",
+    "features/preview-cover.js",
     "features/return-dislike/constants.js",
     "features/return-dislike/injection.js",
     "features/screensaver-fix/index.js",
@@ -935,7 +942,7 @@
   },
   {
    "path": "features/adblock/constants.js",
-   "lines": 54,
+   "lines": 57,
    "header": "String tables shared by the adblock modules.",
    "imports": [],
    "importedBy": [
@@ -966,11 +973,55 @@
       "hideEndcards",
       "upgradeThumbnails",
       "enableRowsAhead",
-      "enableDeArrow"
+      "enableDeArrow",
+      "forceHighResVideo"
      ]
     }
    },
    "functions": []
+  },
+  {
+   "path": "features/adblock/early-browse.js",
+   "lines": 74,
+   "header": "The first home screen. YouTube's page asks for it from an inline script of its own, before webOS injects this one: window.pendingEarlyBrowse is set about 0.5 s after the page starts and settles about 2.5 s in, parsed before the JSON.parse hook exists; the app takes it about 4 s in. So after a fresh start Home kept its ads, its Shorts and YouTube's own thumbnails until the next page (#166). Only a fresh start does this, a TV that keeps the app loaded does not, which is why the ads came back only sometimes.\n\nChoosing another account loads the page again, from the cache: the app has then drawn Home before this script comes, and Home is asked for once more.\n\nFrom aktiwers' fix (webosbrew/youtube-webos PR #488) and foxi69's follow-up; the times are theirs, measured on webOS 25 and 26 TVs.",
+   "imports": [
+    {
+     "from": "core/selectors.js",
+     "names": [
+      "SELECTORS"
+     ]
+    },
+    {
+     "from": "hooks/resolve-command.ts",
+     "names": [
+      "ResolveCommandRegistry"
+     ]
+    },
+    {
+     "from": "features/adblock/flags.js",
+     "names": [
+      "filterState"
+     ]
+    },
+    {
+     "from": "features/adblock/log.js",
+     "names": [
+      "log"
+     ]
+    }
+   ],
+   "importedBy": [],
+   "exports": [
+    "filterEarlyBrowse"
+   ],
+   "atLoad": {},
+   "functions": [
+    "features/adblock/early-browse.js#refilter",
+    "features/adblock/early-browse.js#homeCameFirst",
+    "features/adblock/early-browse.js#askAgain",
+    "features/adblock/early-browse.js#askAgain.settle",
+    "features/adblock/early-browse.js#filterEarlyBrowse"
+   ]
   },
   {
    "path": "features/adblock/emoji-wrap-absent.js",
@@ -1087,7 +1138,7 @@
   },
   {
    "path": "features/adblock/flags.js",
-   "lines": 97,
+   "lines": 106,
    "header": "The filter switches as one mutable snapshot, refreshed when a setting changes rather than re-read on every JSON.parse.",
    "imports": [
     {
@@ -1111,6 +1162,7 @@
     }
    ],
    "importedBy": [
+    "features/adblock/early-browse.js",
     "features/adblock/parse-hook.js",
     "features/adblock/stringify-hook.ts",
     "features/adblock/tracking-block.js"
@@ -1119,6 +1171,7 @@
     "filterState",
     "cfgFlags",
     "cfgFlagsNoEmoji",
+    "cfgFlagsEmojiOnly",
     "onFlagsChange"
    ],
    "atLoad": {
@@ -1140,14 +1193,15 @@
   },
   {
    "path": "features/adblock/index.js",
-   "lines": 7,
-   "header": "Ad blocking: the JSON.parse and JSON.stringify hooks (parse-hook.js, stringify-hook.ts) that userScript.js installs for the life of the page, and the telemetry blockers (tracking-block.js); all of them follow the adblock flags (flags.js).",
+   "lines": 8,
+   "header": "Ad blocking: the JSON.parse and JSON.stringify hooks (parse-hook.js, stringify-hook.ts) that userScript.js installs for the life of the page, and the telemetry blockers (tracking-block.js); all of them follow the adblock flags (flags.js). early-browse.js covers the one response that came before the hook.",
    "imports": [],
    "importedBy": [
     "userScript.js"
    ],
    "exports": [
     "installParseHook",
+    "filterEarlyBrowse",
     "installStringifyHook",
     "startTrackingBlock"
    ],
@@ -1156,7 +1210,7 @@
   },
   {
    "path": "features/adblock/item-filters.js",
-   "lines": 248,
+   "lines": 258,
    "header": "Shelves and the items in them: ads, Shorts, live streams and guest prompts, removed in place; a shelf that ends up empty goes with its items.",
    "imports": [
     {
@@ -1223,6 +1277,7 @@
     }
    ],
    "importedBy": [
+    "features/adblock/early-browse.js",
     "features/adblock/emoji-wrap.js",
     "features/adblock/fallback.js",
     "features/adblock/item-filters.js",
@@ -1280,7 +1335,7 @@
   },
   {
    "path": "features/adblock/parse-hook.js",
-   "lines": 194,
+   "lines": 203,
    "header": "The JSON.parse hook: classifies each InnerTube response and runs the filters, the thumbnail rewrite and the text fixes over it before the app sees it.",
    "imports": [
     {
@@ -1347,7 +1402,8 @@
     {
      "from": "features/adblock/text-fixes.js",
      "names": [
-      "stripTrackingParams"
+      "stripTrackingParams",
+      "loadOpenedPreviews"
      ]
     },
     {
@@ -1375,6 +1431,7 @@
      "names": [
       "cfgFlags",
       "cfgFlagsNoEmoji",
+      "cfgFlagsEmojiOnly",
       "filterState"
      ]
     },
@@ -1445,7 +1502,7 @@
   },
   {
    "path": "features/adblock/response-filters.js",
-   "lines": 194,
+   "lines": 211,
    "header": "What gets removed from each response type, along the known schema paths; fallback.js handles the responses no path matched.",
    "imports": [
     {
@@ -1525,7 +1582,7 @@
   },
   {
    "path": "features/adblock/search.js",
-   "lines": 49,
+   "lines": 52,
    "header": "The bounded tree lookups the filters use when a schema path misses. The shapes themselves (the paths, the type signatures) are in core/innertube.js.",
    "imports": [
     {
@@ -1604,14 +1661,15 @@
   },
   {
    "path": "features/adblock/text-fixes.js",
-   "lines": 131,
-   "header": "Text work on a response: trackingParams blanked in the JSON text before the parse. The legacy emoji fix's rewrite is emoji-wrap.js.",
+   "lines": 150,
+   "header": "Text work on a response, in its JSON text before the parse: trackingParams blanked, and the previews that open their video. The legacy emoji fix's rewrite is emoji-wrap.js.",
    "imports": [],
    "importedBy": [
     "features/adblock/parse-hook.js"
    ],
    "exports": [
-    "stripTrackingParams"
+    "stripTrackingParams",
+    "loadOpenedPreviews"
    ],
    "atLoad": {},
    "functions": [
@@ -1619,12 +1677,13 @@
     "features/adblock/text-fixes.js#isSpace",
     "features/adblock/text-fixes.js#keptTrackingParams",
     "features/adblock/text-fixes.js#stripAllBut",
-    "features/adblock/text-fixes.js#stripTrackingParams"
+    "features/adblock/text-fixes.js#stripTrackingParams",
+    "features/adblock/text-fixes.js#loadOpenedPreviews"
    ]
   },
   {
    "path": "features/adblock/tracking-block.js",
-   "lines": 103,
+   "lines": 113,
    "header": "Blocks YouTube's telemetry requests at the fetch and XMLHttpRequest level.",
    "imports": [
     {
@@ -1659,6 +1718,7 @@
    ],
    "atLoad": {},
    "functions": [
+    "features/adblock/tracking-block.js#emptyAnswer",
     "features/adblock/tracking-block.js#telemetryFetchHandler",
     "features/adblock/tracking-block.js#installXHRWrappers",
     "features/adblock/tracking-block.js#installXHRWrappers.window.XMLHttpRequest.prototype.open",
@@ -1667,6 +1727,47 @@
     "features/adblock/tracking-block.js#destroyTrackingBlock",
     "features/adblock/tracking-block.js#startTrackingBlock",
     "features/adblock/tracking-block.js#startTrackingBlock.sync"
+   ]
+  },
+  {
+   "path": "features/app-quality-fix.js",
+   "lines": 63,
+   "header": "Black boxes behind text. When YouTube's server sends the TV force_memory_saving_mode, YouTube puts `app-quality-root` on <body>, and its own stylesheet then swaps the soft text shadows for solid black boxes behind the player's title, channel line and timestamps. The flag is pushed from the server, so it can appear months after install and survives a reinstall.\n\nTaking the class off <body> brings back the normal styling. Only the CSS changes: the rest of YouTube's memory saving is decided in its own code and stays as it is. YouTube rewrites body.className on navigation, so an observer on <body>'s class attribute takes it off again each time.\n\nThe class also switched some things off: they stay off through html.ytaf-quality-stripped (ui/styles/yt-fixes.css).\n\nFrom Shantil-K (NicholasBly/youtube-webos PR #216), checked there on an LG C2; the last part from foxi69's fork.",
+   "imports": [
+    {
+     "from": "core/config.js",
+     "names": [
+      "configRead",
+      "configAddChangeListener"
+     ]
+    },
+    {
+     "from": "core/dom.js",
+     "names": [
+      "pollUntil"
+     ]
+    }
+   ],
+   "importedBy": [
+    "userScript.js"
+   ],
+   "exports": [],
+   "atLoad": {
+    "calls": [
+     "features/app-quality-fix.js#sync",
+     "core/config.js#configAddChangeListener"
+    ],
+    "settings": {
+     "listen": [
+      "removeLowMemoryStyle"
+     ]
+    }
+   },
+   "functions": [
+    "features/app-quality-fix.js#strip",
+    "features/app-quality-fix.js#start",
+    "features/app-quality-fix.js#stop",
+    "features/app-quality-fix.js#sync"
    ]
   },
   {
@@ -1945,8 +2046,8 @@
   },
   {
    "path": "features/comments-fix.js",
-   "lines": 194,
-   "header": "Comments panel fix - https://github.com/NicholasBly/youtube-webos/issues/188\n\nBug (YouTube-side, also happens on the stock app, started late Sept 2026): pressing Back on the comments panel adds a \"closing\" class to <ytlr-animated-overlay> (currently `frHKed`). YouTube's CSS for that class collapses the panel contents to 0x0 immediately, but the comment list stays mounted for ~350ms while the close animation runs. The list watches its rows with a ResizeObserver, so it records every row as 0 tall and saves that into the per-video list state. Reopening restores that state: all rows stack at the top with height 0 and arrow-key navigation gets stuck.\n\nThe same thing happens to the Description panel, which uses the same overlay.\n\nFix: for every YouTube CSS rule tied to the closing classes that hides or zero-sizes something, add an override that keeps the element laid out but invisible. The panel looks the same while it closes, the ResizeObserver never sees 0, and the saved state keeps the real heights.\n\nThe closing class is ALSO briefly present while a panel opens, and the Description panel's rows are built and measured during that moment - so the override has to be in place before the first panel ever opens. The rules are found by scanning the stylesheets at startup (every second while the set of stylesheets still changes, for at most STARTUP_MAX_TRIES), with a scan on panel focus as a backstop. A broad fallback is used until the real rule is found.\n\nThe closing classes, the overlay and the panel are in core/selectors.js (PANEL_CLOSING_CLASSES, ANIMATED_OVERLAY, OVERLAY_PANEL).",
+   "lines": 205,
+   "header": "Comments panel fix - https://github.com/NicholasBly/youtube-webos/issues/188\n\nBug (YouTube-side, also happens on the stock app, started late Sept 2026): pressing Back on the comments panel adds a \"closing\" class to <ytlr-animated-overlay> (currently `frHKed`). YouTube's CSS for that class collapses the panel contents to 0x0 immediately, but the comment list stays mounted for ~350ms while the close animation runs. The list watches its rows with a ResizeObserver, so it records every row as 0 tall and saves that into the per-video list state. Reopening restores that state: all rows stack at the top with height 0 and arrow-key navigation gets stuck.\n\nThe same thing happens to the Description panel, which uses the same overlay.\n\nFix: for every YouTube CSS rule tied to the closing classes that hides or zero-sizes something, add an override that keeps the element laid out but invisible. The panel looks the same while it closes, the ResizeObserver never sees 0, and the saved state keeps the real heights. The override undoes what the rule collapses and nothing else, for the selectors that name a closing class only: a minified stylesheet merges rules of the same body, and the others in the list hide elements that must stay hidden.\n\nThe closing class is ALSO briefly present while a panel opens, and the Description panel's rows are built and measured during that moment - so the override has to be in place before the first panel ever opens. The rules are found by scanning the stylesheets at startup (every second while the set of stylesheets still changes, for at most STARTUP_MAX_TRIES), with a scan on panel focus as a backstop. A broad fallback is used until the real rule is found.\n\nThe closing classes, the overlay and the panel are in core/selectors.js (PANEL_CLOSING_CLASSES, ANIMATED_OVERLAY, OVERLAY_PANEL).",
    "imports": [
     {
      "from": "core/log.js",
@@ -1984,10 +2085,12 @@
     ]
    },
    "functions": [
+    "features/comments-fix.js#namesCloseClass",
     "features/comments-fix.js#isZero",
-    "features/comments-fix.js#collapses",
-    "features/comments-fix.js#findCollapsingSelectors",
-    "features/comments-fix.js#findCollapsingSelectors.walk",
+    "features/comments-fix.js#undoCollapse",
+    "features/comments-fix.js#overridesOf",
+    "features/comments-fix.js#findOverrides",
+    "features/comments-fix.js#findOverrides.walk",
     "features/comments-fix.js#applyFix",
     "features/comments-fix.js#onFocusIn",
     "features/comments-fix.js#startupScan"
@@ -1995,7 +2098,7 @@
   },
   {
    "path": "features/dearrow/constants.js",
-   "lines": 70,
+   "lines": 78,
    "header": "DeArrow's servers, limits and timings (features/dearrow).",
    "imports": [],
    "importedBy": [
@@ -2009,20 +2112,23 @@
     "BRANDING_API",
     "THUMBNAIL_API",
     "FETCH_TIMEOUT_MS",
+    "LOOKUP_RETRIES_MS",
+    "IMAGE_TIMEOUT_MS",
     "MAX_CONCURRENT",
     "CACHE_LIMIT",
+    "KEPT_ON_SCREEN",
     "COPY_WIDTHS",
     "DATA_URL_WIDTH",
     "BLOB_BUDGET",
     "DATA_URL_BUDGET",
     "SWEEP_DELAY",
-    "RANDOM_FRAME_RETRIES_MS",
+    "FRAME_RETRIES_MS",
     "TILES_PER_VIDEO",
     "BADGE_MARK",
     "SCAN_MAX_NODES",
     "SCAN_MAX_DEPTH",
     "AUTOGENERATED_FRAMES",
-    "BLANK_THUMB",
+    "BLANK_PIXEL",
     "VIDEO_ID_RE",
     "DEARROW_CONFIG_KEYS"
    ],
@@ -2084,7 +2190,7 @@
   },
   {
    "path": "features/dearrow/index.js",
-   "lines": 142,
+   "lines": 165,
    "header": "DeArrow (https://dearrow.ajay.app): crowdsourced titles and thumbnails in place of clickbait ones, on the tiles of shelves and grids. Off by default; its own page in the options panel.\n\nA branding lookup takes a request per video, which the JSON.parse hook cannot wait for, so it works in two halves: 1. applyDeArrow() runs in the parse hook (adblock/parse-hook.js) and writes what is already decided into every tile of the response, so those render right the first time; videos not seen before are queued for a lookup (lookup.js). 2. When a lookup lands, the tiles already on screen are patched (sweep.js). Tiles are rebuilt as the user moves around, so the sweep also follows every parse and key press. What is shown follows the extension: the top title or thumbnail unless it is the original or voted below zero (a locked one always wins), with the extension's own title formatter (src/vendor/dearrow).",
    "imports": [
     {
@@ -2099,6 +2205,7 @@
      "names": [
       "CACHE_LIMIT",
       "DEARROW_CONFIG_KEYS",
+      "KEPT_ON_SCREEN",
       "SWEEP_DELAY"
      ]
     },
@@ -2173,8 +2280,9 @@
    "functions": [
     "features/dearrow/index.js#cancelSweep",
     "features/dearrow/index.js#scheduleSweep",
-    "features/dearrow/index.js#restoreTiles",
     "features/dearrow/index.js#wipe",
+    "features/dearrow/index.js#keepOnScreen",
+    "features/dearrow/index.js#namesTiles",
     "features/dearrow/index.js#applyDeArrow",
     "features/dearrow/index.js#onSettingsChange"
    ]
@@ -2207,8 +2315,8 @@
   },
   {
    "path": "features/dearrow/lookup.js",
-   "lines": 195,
-   "header": "Asking DeArrow about videos and deciding what their tiles show: a queue of lookups (four at a time, in screen order), the branding answer per video, then the title and the thumbnail, with each improvement handed to the sweep. A random frame can take the thumbnail server tens of seconds to render, so YouTube's auto-generated start frame stands in until it does, as in the extension.",
+   "lines": 227,
+   "header": "Asking DeArrow about videos and deciding what their tiles show: a queue of lookups (four at a time, in screen order), the branding answer per video, then the title and the thumbnail, with each improvement handed to the sweep. A frame can take the thumbnail server tens of seconds to render, so it is asked for again, and YouTube's auto-generated start frame stands in for a random one until it comes, as in the extension. A lookup that failed is asked again too.",
    "imports": [
     {
      "from": "core/config.js",
@@ -2226,11 +2334,12 @@
      "from": "features/dearrow/constants.js",
      "names": [
       "AUTOGENERATED_FRAMES",
-      "BLANK_THUMB",
+      "BLANK_PIXEL",
       "BRANDING_API",
       "FETCH_TIMEOUT_MS",
+      "FRAME_RETRIES_MS",
+      "LOOKUP_RETRIES_MS",
       "MAX_CONCURRENT",
-      "RANDOM_FRAME_RETRIES_MS",
       "THUMBNAIL_API"
      ]
     },
@@ -2244,7 +2353,8 @@
     {
      "from": "features/dearrow/thumbs.js",
      "names": [
-      "loadThumb"
+      "loadThumb",
+      "namedDataUrl"
      ]
     },
     {
@@ -2276,9 +2386,11 @@
     "features/dearrow/lookup.js#setChangeHandler",
     "features/dearrow/lookup.js#thumbnailUrl",
     "features/dearrow/lookup.js#randomFrameTime",
+    "features/dearrow/lookup.js#retryFrame",
     "features/dearrow/lookup.js#resolveThumb",
-    "features/dearrow/lookup.js#resolveThumb.retry",
+    "features/dearrow/lookup.js#resolveThumb.showSubmitted",
     "features/dearrow/lookup.js#resolve",
+    "features/dearrow/lookup.js#retryLookup",
     "features/dearrow/lookup.js#fetchBranding",
     "features/dearrow/lookup.js#lookup",
     "features/dearrow/lookup.js#pump",
@@ -2289,7 +2401,7 @@
   },
   {
    "path": "features/dearrow/state.js",
-   "lines": 29,
+   "lines": 31,
    "header": "What DeArrow knows, shared by its modules: the videos seen, and the generation that a settings change or a wipe bumps so that work started before it does not write stale output.",
    "imports": [],
    "importedBy": [
@@ -2311,7 +2423,7 @@
   },
   {
    "path": "features/dearrow/sweep.js",
-   "lines": 114,
+   "lines": 126,
    "header": "DeArrow on screen: the rendered tiles brought in line with what is decided for their videos, or put back to YouTube's own. A tile is matched to its video by the thumbnail it shows (YouTube's URL carries the id, DeArrow's small copies are looked up), and only text or images this feature wrote are ever put back. The DeArrow badge YouTube draws from the responses (tiles.js) gets the logo here, or is hidden while the badge is off.",
    "imports": [
     {
@@ -2374,8 +2486,8 @@
   },
   {
    "path": "features/dearrow/thumbs.js",
-   "lines": 132,
-   "header": "DeArrow's thumbnails, downloaded once and drawn as a 16:9 copy as wide as Max Thumbnail Quality makes the tiles around them (COPY_WIDTHS), as a blob URL (a data URL on webOS 3 and 4, where canvas has no toBlob), remembered with the video it belongs to.",
+   "lines": 162,
+   "header": "DeArrow's thumbnails, downloaded once and drawn as a 16:9 copy as wide as Max Thumbnail Quality makes the tiles around them (COPY_WIDTHS), as a blob URL (a data URL on webOS 3, where canvas has no toBlob), remembered with the video it belongs to.",
    "imports": [
     {
      "from": "core/config.js",
@@ -2390,7 +2502,8 @@
       "DATA_URL_WIDTH",
       "BLOB_BUDGET",
       "DATA_URL_BUDGET",
-      "CACHE_LIMIT"
+      "CACHE_LIMIT",
+      "IMAGE_TIMEOUT_MS"
      ]
     }
    ],
@@ -2400,6 +2513,7 @@
     "features/dearrow/sweep.js"
    ],
    "exports": [
+    "namedDataUrl",
     "thumbOwner",
     "thumbsFull",
     "copyWidth",
@@ -2408,11 +2522,13 @@
    ],
    "atLoad": {},
    "functions": [
+    "features/dearrow/thumbs.js#namedDataUrl",
     "features/dearrow/thumbs.js#canBlob",
     "features/dearrow/thumbs.js#thumbOwner",
     "features/dearrow/thumbs.js#thumbsFull",
     "features/dearrow/thumbs.js#copyWidth",
     "features/dearrow/thumbs.js#drawCopy",
+    "features/dearrow/thumbs.js#drawCopy.done",
     "features/dearrow/thumbs.js#drawCopy.img.onerror",
     "features/dearrow/thumbs.js#drawCopy.img.onload",
     "features/dearrow/thumbs.js#drawCopy.img.onload.finish",
@@ -2422,8 +2538,8 @@
   },
   {
    "path": "features/dearrow/tiles.js",
-   "lines": 287,
-   "header": "DeArrow in the responses: every video tile of an InnerTube response, found by a bounded walk, is remembered with its video and gets what is decided for it: the title, the thumbnail, and the DeArrow badge in its metadata line. A tile seen before its video's answer is written to again when the answer lands (applyToVideo), so YouTube draws it right whenever it draws it from that response (scrolling, coming back to a page). YouTube keeps parsed responses and renders cached pages from them, so what each tile had is recorded once and can be put back.",
+   "lines": 322,
+   "header": "DeArrow in the responses: every video tile of an InnerTube response, found by a bounded walk, is remembered with its video and gets what is decided for it: the title, the thumbnail, and the DeArrow badge in its metadata line. A tile seen before its video's answer is written to again when the answer lands (applyToVideo), so YouTube draws it right whenever it draws it from that response (scrolling, coming back to a page). YouTube keeps parsed responses and renders cached pages from them, so what each tile had is recorded once and can be put back.\n\nTwo kinds of video tile: the tileRenderer of most pages, and the lockupViewModel of the search results and some rows (webOS 25, 2026-11). The badge goes on the first only, whose metadata lines it joins.",
    "imports": [
     {
      "from": "core/config.js",
@@ -2458,6 +2574,9 @@
    "atLoad": {},
    "functions": [
     "features/dearrow/tiles.js#parseDuration",
+    "features/dearrow/tiles.js#videoTileOf",
+    "features/dearrow/tiles.js#titleOf",
+    "features/dearrow/tiles.js#thumbnailOf",
     "features/dearrow/tiles.js#readTile",
     "features/dearrow/tiles.js#lineItemLists",
     "features/dearrow/tiles.js#isBadge",
@@ -2513,7 +2632,7 @@
   },
   {
    "path": "features/emoji-font/index.js",
-   "lines": 41,
+   "lines": 48,
    "header": "Legacy Emoji Fix (webOS 3 and 4): swaps the emoji the adblock text pass wrapped in sentinel characters for twemoji images. This file follows the setting and the page.",
    "imports": [
     {
@@ -2564,7 +2683,8 @@
     }
    },
    "functions": [
-    "features/emoji-font/index.js#linkNotoFonts"
+    "features/emoji-font/index.js#linkNotoFonts",
+    "features/emoji-font/index.js#linkNotoFonts.link.onload"
    ]
   },
   {
@@ -3305,8 +3425,8 @@
   },
   {
    "path": "features/playlist-previews.js",
-   "lines": 38,
-   "header": "Playlist pages play no tile preview. YouTube sends a preview command (startInlinePlaybackCommand) for each row of a playlist page too, Watch Later and every other VL... list, but the TV app does not put the player on the row there: the preview played full screen behind the page, heard and not seen while the row's time counted down, and opened the video by itself after 39 s (NicholasBly/youtube-webos#227, and #221's playlist report). Home, search and Subscriptions keep their previews. Seen and fixed on a webOS 25 TV by foxi69 (foxi69/youtube-webos 94efeb3), whose response shapes the tests use.\n\nCalled by the JSON.parse hook on every response, whatever the settings: a few property reads, and a walk of the rows only on a playlist page. Should YouTube move the list, the previews come back and nothing else changes.",
+   "lines": 43,
+   "header": "Playlist pages play no tile preview. YouTube sends a preview command (startInlinePlaybackCommand) for each row of a playlist page too, Watch Later and every other VL... list, but the TV app does not put the player on the row there: the preview played full screen behind the page, heard and not seen while the row's time counted down, and opened the video by itself after 39 s (NicholasBly/youtube-webos#227, and #221's playlist report). Home, search and Subscriptions keep their previews. Seen and fixed on a webOS 25 TV by foxi69 (foxi69/youtube-webos 94efeb3), whose response shapes the tests use. On webOS 26 TVs it differs: one shows the preview on the row, on another it fills the screen (foxi69, 2026-12), so it is dropped there too.\n\nCalled by the JSON.parse hook on every response, whatever the settings: a few property reads, and a walk of the rows only on a playlist page. Should YouTube move the list, the previews come back and nothing else changes.",
    "imports": [
     {
      "from": "core/innertube.js",
@@ -3324,6 +3444,7 @@
    ],
    "atLoad": {},
    "functions": [
+    "features/playlist-previews.js#onlyLogs",
     "features/playlist-previews.js#dropPlaylistRowPreviews"
    ]
   },
@@ -3341,8 +3462,8 @@
   },
   {
    "path": "features/preview-cover.js",
-   "lines": 162,
-   "header": "Fix Black Tile Previews (webOS 22 and newer; the legacy build has preview-cover-absent.js). A tile preview does not play inside the tile: YouTube's one shared player is scaled down onto it, *behind* the browse page. webOS puts decoded video on a hardware plane under the page, so anything the page paints over that spot covers the picture while the sound plays: on some TVs (an LG C2, C4 and CS among them) a preview was sound over a black tile (NicholasBly/youtube-webos#221).\n\nWhile a preview plays, the elements stacked over the middle of its video that paint a background or are an image lose that paint (a class, see preview-cover.css), and get it back when it stops, the page changes or the setting goes off. Layout and the focus ring's shadow are untouched. The stack is looked up when the preview starts, when the focus moves, a transition around the video ends or the window resizes (once per frame however many events), and every RESCAN_MS while it plays, for layers YouTube recycles. A TV whose previews already show finds nothing to clear.\n\nFrom foxi69/youtube-webos#156 (diagnosed on a TV in foxi69/youtube-webos#67), ported in NicholasBly/youtube-webos#229 by valentinBoch, who confirmed the picture on an affected TV. GPL-3.0, as this project.",
+   "lines": 247,
+   "header": "Fix Black Tile Previews (webOS 22 and newer; the legacy build has preview-cover-absent.js). A tile preview does not play inside the tile: YouTube's one shared player is scaled down onto it, *behind* the browse page. webOS puts decoded video on a hardware plane under the page, so anything the page paints over that spot covers the picture while the sound plays: on some TVs (an LG C2, C4 and CS among them) a preview was sound over a black tile (NicholasBly/youtube-webos#221).\n\nWhile a preview plays, the elements of YouTube's page stacked over the middle of its video that paint a background or are an image, and cover most of it, lose that paint (a class, see preview-cover.css), and get it back when it stops, the page changes or the setting goes off. Layout and the focus ring's shadow are untouched.\n\nA look-up restyles the whole page twice (previewStack), so there are few: when the preview starts, when a transition around the video ends or the window resizes (once per frame however many events), and once the focus has stayed put after a move, which most often has stopped the preview by then. Every RESCAN_MS while it plays, for layers YouTube recycles, but only if YouTube's page changed or the video moved since the last one. A TV whose previews already show finds nothing to clear.\n\nFrom foxi69/youtube-webos#156 (diagnosed on a TV in foxi69/youtube-webos#67), ported in NicholasBly/youtube-webos#229 by valentinBoch, who confirmed the picture on an affected TV; when to look and what to leave alone follow foxi69's later versions of it. GPL-3.0, as this project.",
    "imports": [
     {
      "from": "core/config.js",
@@ -3365,6 +3486,12 @@
      ]
     },
     {
+     "from": "core/selectors.js",
+     "names": [
+      "SELECTORS"
+     ]
+    },
+    {
      "from": "features/preview-cover.css",
      "names": []
     }
@@ -3379,6 +3506,7 @@
    "atLoad": {
     "calls": [
      "core/webos.js#getWebOSVersion",
+     "features/preview-cover.js#onFocusIn",
      "features/preview-cover.js#queueRefresh",
      "features/preview-cover.js#follow",
      "features/preview-cover.js#stop",
@@ -3399,15 +3527,23 @@
       "playing",
       "ytaf-page-update"
      ]
-    }
+    },
+    "browser": [
+     "MutationObserver"
+    ]
    },
    "functions": [
     "features/preview-cover.js#updateCover",
     "features/preview-cover.js#stop",
+    "features/preview-cover.js#isPreviewPlaying",
     "features/preview-cover.js#paints",
     "features/preview-cover.js#previewStack",
+    "features/preview-cover.js#coversMost",
+    "features/preview-cover.js#placeOf",
     "features/preview-cover.js#refresh",
     "features/preview-cover.js#queueRefresh",
+    "features/preview-cover.js#recheck",
+    "features/preview-cover.js#onFocusIn",
     "features/preview-cover.js#wanted",
     "features/preview-cover.js#follow",
     "features/preview-cover.js#sync"
@@ -3807,7 +3943,7 @@
   },
   {
    "path": "features/return-dislike/panel-observer.js",
-   "lines": 187,
+   "lines": 194,
    "header": "Finding the description panel and watching it: one look, a bounded poll as the safety net, a MutationObserver for its content and an IntersectionObserver for when it is actually on screen. `ryd` is the instance.",
    "imports": [
     {
@@ -3871,6 +4007,7 @@
     "features/return-dislike/panel-observer.js#pollForPanel.round",
     "features/return-dislike/panel-observer.js#setupPanel",
     "features/return-dislike/panel-observer.js#watchPanelContent",
+    "features/return-dislike/panel-observer.js#isOnScreen",
     "features/return-dislike/panel-observer.js#watchPanelVisibility",
     "features/return-dislike/panel-observer.js#disconnectPanelObservers",
     "features/return-dislike/panel-observer.js#ownMutations",
@@ -3949,11 +4086,15 @@
   },
   {
    "path": "features/screensaver-fix/index.js",
-   "lines": 177,
-   "header": "Keeps the screensaver off. On webOS it kicks in when the <video> does not fill the screen, so this file resizes the watch-page <video> to the screen whenever its inline style changes; shorts-keep-alive.js handles Shorts, and decoder-stall.js the frozen picture after a video screensaver did run.",
+   "lines": 179,
+   "header": "Keeps the screensaver off. On webOS it kicks in when the <video> does not fill the screen, so this file resizes the watch-page <video> to the screen whenever its inline style changes; shorts-keep-alive.js handles Shorts, tv-power.js asks the TV itself, and decoder-stall.js handles the frozen picture after a video screensaver did run.",
    "imports": [
     {
      "from": "features/screensaver-fix/decoder-stall.js",
+     "names": []
+    },
+    {
+     "from": "features/screensaver-fix/tv-power.js",
      "names": []
     },
     {
@@ -4039,7 +4180,8 @@
    "importedBy": [
     "features/screensaver-fix/decoder-stall.js",
     "features/screensaver-fix/index.js",
-    "features/screensaver-fix/shorts-keep-alive.js"
+    "features/screensaver-fix/shorts-keep-alive.js",
+    "features/screensaver-fix/tv-power.js"
    ],
    "exports": [
     "log"
@@ -4091,6 +4233,48 @@
    "atLoad": {},
    "functions": [
     "features/screensaver-fix/shorts-keep-alive.js#setShortsKeepAlive"
+   ]
+  },
+  {
+   "path": "features/screensaver-fix/tv-power.js",
+   "lines": 69,
+   "header": "The TV's own word before a screensaver: its power service tells the clients registered for it that one is about to start, and an answer of `ack: false` holds it off, as Kodi does on webOS. For the TVs that ignore the yellow key of shorts-keep-alive.js, where a longer Short ended in the screensaver (NicholasBly/youtube-webos#46). Best effort: without the service bridge (a browser), or on a TV that refuses the call to this app, nothing changes. From foxi69's fork.",
+   "imports": [
+    {
+     "from": "core/page-state.js",
+     "names": [
+      "isWatchPage",
+      "isShortsPage"
+     ]
+    },
+    {
+     "from": "core/dom.js",
+     "names": [
+      "getVideo"
+     ]
+    },
+    {
+     "from": "features/screensaver-fix/log.js",
+     "names": [
+      "log"
+     ]
+    }
+   ],
+   "importedBy": [
+    "features/screensaver-fix/index.js"
+   ],
+   "exports": [],
+   "atLoad": {
+    "calls": [
+     "features/screensaver-fix/tv-power.js#register"
+    ]
+   },
+   "functions": [
+    "features/screensaver-fix/tv-power.js#callPowerService",
+    "features/screensaver-fix/tv-power.js#callPowerService.bridge.onservicecallback",
+    "features/screensaver-fix/tv-power.js#isVideoPlaying",
+    "features/screensaver-fix/tv-power.js#onPowerAnswer",
+    "features/screensaver-fix/tv-power.js#register"
    ]
   },
   {
@@ -4217,7 +4401,7 @@
   },
   {
    "path": "features/sponsorblock/blue-key.js",
-   "lines": 62,
+   "lines": 74,
    "header": "The blue key: the manual skip of an offered segment, the jump to the highlight, and the seek back to the previous segment.",
    "imports": [
     {
@@ -4245,6 +4429,12 @@
      ]
     },
     {
+     "from": "features/sponsorblock/segments.js",
+     "names": [
+      "findSegmentAtTime"
+     ]
+    },
+    {
      "from": "features/sponsorblock/skipping.js",
      "names": [
       "aimPast",
@@ -4264,6 +4454,7 @@
    "atLoad": {},
    "functions": [
     "features/sponsorblock/blue-key.js#jumpToHighlight",
+    "features/sponsorblock/blue-key.js#outermost",
     "features/sponsorblock/blue-key.js#skipToPreviousSegment",
     "features/sponsorblock/blue-key.js#manualSkipOrHighlight"
    ]
@@ -4337,7 +4528,7 @@
   },
   {
    "path": "features/sponsorblock/constants.js",
-   "lines": 100,
+   "lines": 101,
    "header": "Endpoints, timing, the config key mapping, the fetch parameters and the colour a category is drawn in.",
    "imports": [
     {
@@ -4574,7 +4765,7 @@
   },
   {
    "path": "features/sponsorblock/labels.js",
-   "lines": 257,
+   "lines": 258,
    "header": "Two small SponsorBlock readouts rendered into YouTube's own DOM:\n\n1. Full Video Label badge - a coloured pill before the video title when SponsorBlock says the whole video is a sponsorship / self-promo, the same thing the desktop extension shows. 2. Time with skips removed - the duration minus everything that will be skipped, in brackets after the duration under the seek bar.\n\nOne stylesheet: the module adds a single <style> and rewrites its text; it never touches a video node or attribute:\n\n<title selector>::before { content: \"Sponsor\"; ... } <duration selector>::after { content: \"(27:07)\"; }\n\nlabels.css styles the two pseudo-elements and leaves `content` to this module (see the note there). A rule applies the moment a matching element exists, however often YouTube rebuilds it: no node to insert and lose to incremental-dom, no observer, no retry. One textContent write per change, about once per video. The badge colour is written into the rule rather than a custom property, which Chromium 38 (webOS 3) has not got.",
    "imports": [
     {
@@ -4814,6 +5005,7 @@
     }
    ],
    "importedBy": [
+    "features/sponsorblock/blue-key.js",
     "features/sponsorblock/index.js",
     "features/sponsorblock/popup.js",
     "features/sponsorblock/skipping.js",
@@ -4841,7 +5033,7 @@
   },
   {
    "path": "features/sponsorblock/skipping.js",
-   "lines": 338,
+   "lines": 344,
    "header": "Playback-time behaviour: aiming at the next segment, the timeupdate listener, the per-frame loop near a segment and the skip itself, which the chain at the start (chain.js) takes too. The blue key is blue-key.js.",
    "imports": [
     {
@@ -5373,7 +5565,7 @@
   },
   {
    "path": "features/thumbnail-quality/probe-transport.js",
-   "lines": 113,
+   "lines": 115,
    "header": "How a rung's existence is checked: a HEAD request off screen, an image load on screen, and the mode's best rung resolved against the floor.",
    "imports": [
     {
@@ -6269,7 +6461,7 @@
   },
   {
    "path": "hooks/resolve-command.ts",
-   "lines": 156,
+   "lines": 163,
    "header": "Adapted from https://github.com/reisxd/TizenTube/blob/522f83cc012d5b1c75181b651e084a3afa280323/mods/resolveCommand.js",
    "imports": [
     {
@@ -6280,6 +6472,7 @@
     }
    ],
    "importedBy": [
+    "features/adblock/early-browse.js",
     "features/lang-settings-fix.ts"
    ],
    "exports": [
@@ -6298,6 +6491,7 @@
     "hooks/resolve-command.ts#ResolveCommandRegistry.getHookTarget",
     "hooks/resolve-command.ts#ResolveCommandRegistry.getHookTarget.poll",
     "hooks/resolve-command.ts#ResolveCommandRegistry.getInstance",
+    "hooks/resolve-command.ts#ResolveCommandRegistry.dispatch",
     "hooks/resolve-command.ts#ResolveCommandRegistry.setHook"
    ]
   },
@@ -6866,7 +7060,7 @@
   },
   {
    "path": "ui/panel/pages.js",
-   "lines": 260,
+   "lines": 261,
    "header": "The five pages of the options panel. Each builder returns its page element; the panel appends it and decides when it is built (Main up front, the rest one per frame once the panel is on screen).",
    "imports": [
     {
@@ -7417,7 +7611,7 @@
   },
   {
    "path": "ui/shortcuts/panels.js",
-   "lines": 114,
+   "lines": 141,
    "header": "The watch-page side panels: comments (or live chat), description and the save dialog, each toggled like the remote would: Back when it is open, its button when it is not.",
    "imports": [
     {
@@ -7464,6 +7658,9 @@
    ],
    "atLoad": {},
    "functions": [
+    "ui/shortcuts/panels.js#findActionButton",
+    "ui/shortcuts/panels.js#iconOf",
+    "ui/shortcuts/panels.js#panelOf",
     "ui/shortcuts/panels.js#firstMatch",
     "ui/shortcuts/panels.js#isPressed",
     "ui/shortcuts/panels.js#togglePanelButton",
@@ -7475,7 +7672,7 @@
   },
   {
    "path": "ui/shortcuts/playback.js",
-   "lines": 100,
+   "lines": 136,
    "header": "Playback: play/pause with the controls bar kept out of the way, and the subtitles toggle through the player API with a UI fallback.",
    "imports": [
     {
@@ -7539,6 +7736,9 @@
    ],
    "atLoad": {},
    "functions": [
+    "ui/shortcuts/playback.js#isTrack",
+    "ui/shortcuts/playback.js#pickTrack",
+    "ui/shortcuts/playback.js#turnOnSubtitles",
     "ui/shortcuts/playback.js#toggleSubtitles",
     "ui/shortcuts/playback.js#notifyPlayPause",
     "ui/shortcuts/playback.js#controlsFocused",
@@ -7615,7 +7815,7 @@
   },
   {
    "path": "ui/shortcuts/seek.js",
-   "lines": 205,
+   "lines": 222,
    "header": "Seeking: chapter skips read off the progress bar, and burst seeking that batches rapid presses into one jump.",
    "imports": [
     {
@@ -7646,7 +7846,8 @@
     {
      "from": "ui/shortcuts/helpers.js",
      "names": [
-      "simulateBack"
+      "simulateBack",
+      "isEngagementPanelVisible"
      ]
     },
     {
@@ -7671,6 +7872,7 @@
    ],
    "atLoad": {},
    "functions": [
+    "ui/shortcuts/seek.js#playing",
     "ui/shortcuts/seek.js#getChapterEls",
     "ui/shortcuts/seek.js#dismissForcedUI",
     "ui/shortcuts/seek.js#skipChapter",
@@ -7793,7 +7995,7 @@
   },
   {
    "path": "userScript.js",
-   "lines": 94,
+   "lines": 98,
    "header": "The script webOS runs inside YouTube's TV site (built as webOSUserScripts/userScript.js). It loads every feature, installs the global hooks and handles launches and relaunches; the order of the imports below is the order things start in (docs/ARCHITECTURE.md).",
    "imports": [
     {
@@ -7812,6 +8014,7 @@
      "from": "features/adblock/index.js",
      "names": [
       "installParseHook",
+      "filterEarlyBrowse",
       "installStringifyHook",
       "startTrackingBlock"
      ]
@@ -7894,6 +8097,10 @@
      "names": []
     },
     {
+     "from": "features/app-quality-fix.js",
+     "names": []
+    },
+    {
      "from": "features/preview-cover.js",
      "names": []
     },
@@ -7928,6 +8135,7 @@
      "features/adblock/parse-hook.js#installParseHook",
      "features/adblock/stringify-hook.ts#installStringifyHook",
      "features/force-codec/index.js#installCodecHooks",
+     "features/adblock/early-browse.js#filterEarlyBrowse",
      "core/webos.js#getWebOSVersion",
      "hooks/buffer-limit.js#installBufferLimit",
      "features/logo-style.js#initLogoStyle",
@@ -7978,7 +8186,7 @@
   },
   {
    "path": "vendor/dearrow/titleFormatter.js",
-   "lines": 688,
+   "lines": 690,
    "header": "Vendored from DeArrow (GPL-3.0) - https://github.com/ajayyy/DeArrow src/titles/titleFormatter.ts @ 482cf997c91efcf226e1c7852db186cc29a75474\n\nTypeScript types stripped with @babel/plugin-transform-typescript. Other changes are marked [ytaf]: imports point at ./shim, language detection is disabled, the extension-page localisation helpers are dropped, and every \\p{...} regex literal is built at runtime via uRegExp() (see shim.js). / // [ytaf] File extensions on the imports: an ES module package resolves them as written.",
    "imports": [
     {
@@ -8095,7 +8303,7 @@
   },
   {
    "path": "vendor/playback-speed/audio-engine.js",
-   "lines": 593,
+   "lines": 607,
    "header": "",
    "imports": [
     {
@@ -8140,7 +8348,7 @@
   },
   {
    "path": "vendor/playback-speed/containers.js",
-   "lines": 844,
+   "lines": 877,
    "header": "Far above what a media fragment holds (a few hundred samples).",
    "imports": [],
    "importedBy": [
@@ -8180,6 +8388,7 @@
     "vendor/playback-speed/containers.js#classifyWebm",
     "vendor/playback-speed/containers.js#findTimecodeScale",
     "vendor/playback-speed/containers.js#encodeVint",
+    "vendor/playback-speed/containers.js#scaleDefaultDuration",
     "vendor/playback-speed/containers.js#rewriteTimecodeScale",
     "vendor/playback-speed/containers.js#audioConfigFromWebmInit",
     "vendor/playback-speed/containers.js#demuxClusters"
@@ -8187,7 +8396,7 @@
   },
   {
    "path": "vendor/playback-speed/mse-hook.js",
-   "lines": 776,
+   "lines": 778,
    "header": "",
    "imports": [
     {
@@ -8318,10 +8527,10 @@
    "params": "",
    "exported": false,
    "lines": [
-    28,
-    36
+    31,
+    37
    ],
-   "description": "The stored settings as an object, or null when there are none or they do not parse.",
+   "description": "The stored settings as an object, or null when there are none, they do not parse or the storage may not be read: every module reads its settings from here, so none of that may throw.",
    "browser": [
     "localStorage"
    ],
@@ -8336,8 +8545,8 @@
    "params": "stored",
    "exported": false,
    "lines": [
-    44,
-    60
+    45,
+    61
    ],
    "description": "Every option of this build: the stored value where there is one (through the option's `upgrade` when it has one: a value an older build stored), else the default. A key the store holds that this build does not have (a setting from an older one) is left out, so the next write drops it from storage.",
    "calledBy": [
@@ -8351,8 +8560,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    72,
-    79
+    73,
+    80
    ],
    "description": "Writes the whole config to localStorage now; a full or refused storage keeps it in memory only.",
    "browser": [
@@ -8370,10 +8579,10 @@
    "params": "",
    "exported": false,
    "lines": [
-    84,
-    89
+    85,
+    90
    ],
-   "description": "Writes a pending debounced change at once (on beforeunload and pagehide), so leaving the app does not lose it.",
+   "description": "Writes a pending debounced change at once (on beforeunload and pagehide, and in the background), so leaving the app does not lose it.",
    "calls": [
     "core/config.js#writeNow"
    ],
@@ -8388,8 +8597,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    91,
-    93
+    92,
+    94
    ],
    "description": "Starts the 200 ms debounced write unless one is already pending.",
    "calls": [
@@ -8409,8 +8618,8 @@
    "params": "key",
    "exported": false,
    "lines": [
-    98,
-    100
+    103,
+    105
    ],
    "description": "Whether this build has a setting called `key`.",
    "calledBy": [
@@ -8424,8 +8633,8 @@
    "params": "key, verb",
    "exported": false,
    "lines": [
-    103,
-    105
+    108,
+    110
    ],
    "description": "Throws for a key no option defines: a typo, or a key a build removed.",
    "calls": [
@@ -8446,8 +8655,8 @@
    "params": "key",
    "exported": true,
    "lines": [
-    108,
-    111
+    113,
+    116
    ],
    "description": "The label the options panel shows for `key`.",
    "calls": [
@@ -8469,14 +8678,15 @@
    "params": "key",
    "exported": true,
    "lines": [
-    114,
-    117
+    119,
+    122
    ],
    "description": "The current value of setting `key` (from memory: no storage read). Throws for an unknown key.",
    "calls": [
     "core/config.js#assertKey"
    ],
    "calledBy": [
+    "features/app-quality-fix.js#sync",
     "features/auto-login/index.js#initAutoLogin",
     "features/auto-login/previews.js#initPreviews",
     "features/auto-login/whos-watching.js#attemptActiveBypass",
@@ -8528,8 +8738,8 @@
    "params": "key, value",
    "exported": true,
    "lines": [
-    122,
-    142
+    127,
+    147
    ],
    "description": "The per-write log is debug level: configWrite fires per event during colour-picker drags and opacity scrubs (the localStorage write itself is debounced).",
    "calls": [
@@ -8553,8 +8763,8 @@
    "params": "key, callback",
    "exported": true,
    "lines": [
-    148,
-    152
+    153,
+    157
    ],
    "description": "Calls `callback({ detail: { key, newValue, oldValue } })` whenever `key` changes through configWrite.",
    "calls": [
@@ -8563,6 +8773,7 @@
    "calledBy": [
     "core/per-video.js#bootstrapPerVideo",
     "features/adblock/flags.js#(top level)",
+    "features/app-quality-fix.js#(top level)",
     "features/auto-login/index.js#(top level)",
     "features/dearrow/index.js#(top level)",
     "features/emoji-font/index.js#(top level)",
@@ -8592,8 +8803,8 @@
    "params": "key, callback",
    "exported": true,
    "lines": [
-    155,
-    157
+    160,
+    162
    ],
    "description": "Stops calling `callback` for changes of `key`.",
    "calledBy": [
@@ -8607,8 +8818,8 @@
    "params": "key",
    "exported": true,
    "lines": [
-    160,
-    163
+    165,
+    168
    ],
    "description": "The default value of setting `key`, as config-options.js declares it.",
    "calls": [
@@ -8625,8 +8836,8 @@
    "params": "",
    "exported": true,
    "lines": [
-    166,
-    168
+    171,
+    173
    ],
    "description": "Export the live object reference directly for zero-overhead caching",
    "calledBy": [
@@ -8739,6 +8950,7 @@
    ],
    "calledBy": [
     "features/screensaver-fix/index.js#findWatchVideo",
+    "features/screensaver-fix/tv-power.js#isVideoPlaying",
     "features/sponsorblock/index.js#SponsorBlockHandler.bindOrWaitForVideo",
     "features/sponsorblock/index.js#SponsorBlockHandler.updateLabels",
     "ui/shortcuts/router.js#onKeyDown",
@@ -8763,6 +8975,7 @@
     "setTimeout"
    ],
    "calledBy": [
+    "features/app-quality-fix.js#sync",
     "features/return-dislike/panel-observer.js#pollForPanel",
     "features/sponsorblock/bar.js#scheduleBarRetry",
     "features/video-quality/index.js#pollForPlayer"
@@ -8965,14 +9178,15 @@
    "params": "obj, parts",
    "exported": true,
    "lines": [
-    103,
-    110
+    113,
+    120
    ],
    "description": "The value at `parts` under `obj`, or undefined when any step is missing.",
    "calledBy": [
     "core/innertube.js#detectResponseType",
     "features/adblock/response-filters.js#filterBrowseTabs",
     "features/adblock/response-filters.js#filterContinuation",
+    "features/adblock/response-filters.js#filterMainContent",
     "features/adblock/response-filters.js#filterShortsSequence",
     "features/adblock/response-filters.js#filterWatchResponse",
     "features/adblock/response-filters.js#removeTimelyActions",
@@ -8990,8 +9204,8 @@
    "params": "data",
    "exported": true,
    "lines": [
-    113,
-    124
+    123,
+    134
    ],
    "description": "The kind of response, by the first signature it matches; null for none.",
    "calls": [
@@ -9008,8 +9222,8 @@
    "params": "section, fn, arg",
    "exported": true,
    "lines": [
-    134,
-    161
+    144,
+    171
    ],
    "description": "The item lists a section can hold, in the shapes the TV app uses: a shelf (a horizontal list, a grid or expanded contents), or a bare grid or horizontal list. Calls `fn(items, arg)` for each list found and returns how many there were; zero for a section that is itself an item (search interleaves tiles among the shelves) or a shelf with no content. `arg` lets a caller on a hot path pass its state to a function declared once.",
    "calledBy": [
@@ -9102,7 +9316,7 @@
    "exported": true,
    "lines": [
     81,
-    120
+    131
    ],
    "description": "Opens YouTube for a launch or relaunch: a deep link (video, search, voice intent from the remote or the system) becomes the URL the leanback app starts on.",
    "calls": [
@@ -9289,9 +9503,10 @@
    "description": "Whether the watch (video player) page is showing.",
    "calledBy": [
     "features/preview-cover.js#follow",
-    "features/preview-cover.js#refresh",
+    "features/preview-cover.js#isPreviewPlaying",
     "features/preview-cover.js#sync",
     "features/screensaver-fix/index.js#classifyPage",
+    "features/screensaver-fix/tv-power.js#isVideoPlaying",
     "features/video-quality/index.js#handleNavigation",
     "features/watch/index.js#Watch.updateVisibility",
     "ui/panel/panel.js#createOptionsPanel.syncPopup",
@@ -9313,9 +9528,10 @@
    "calledBy": [
     "features/adblock/parse-hook.js#filterResponse",
     "features/preview-cover.js#follow",
-    "features/preview-cover.js#refresh",
+    "features/preview-cover.js#isPreviewPlaying",
     "features/preview-cover.js#sync",
     "features/screensaver-fix/index.js#classifyPage",
+    "features/screensaver-fix/tv-power.js#isVideoPlaying",
     "ui/shortcuts/actions.js#ACTIONS.refresh_page.run",
     "ui/shortcuts/playback.js#hideControlsAfterPause",
     "ui/shortcuts/router.js#inScope",
@@ -12269,6 +12485,96 @@
    "description": ""
   },
   {
+   "id": "features/adblock/early-browse.js#refilter",
+   "name": "refilter",
+   "kind": "function",
+   "params": "early",
+   "exported": false,
+   "lines": [
+    25,
+    32
+   ],
+   "description": "Puts the response through the JSON.parse hook like any other, by writing it out and parsing it again, and the result back into the object the app is about to read.",
+   "calledBy": [
+    "features/adblock/early-browse.js#filterEarlyBrowse"
+   ]
+  },
+  {
+   "id": "features/adblock/early-browse.js#homeCameFirst",
+   "name": "homeCameFirst",
+   "kind": "function",
+   "params": "",
+   "exported": false,
+   "lines": [
+    35,
+    39
+   ],
+   "description": "Whether a browse answer was there before this script (only finished requests are listed).",
+   "calledBy": [
+    "features/adblock/early-browse.js#filterEarlyBrowse"
+   ]
+  },
+  {
+   "id": "features/adblock/early-browse.js#askAgain",
+   "name": "askAgain",
+   "kind": "function",
+   "params": "registry",
+   "exported": false,
+   "lines": [
+    45,
+    62
+   ],
+   "description": "Has YouTube load Home again, once, as soon as a page is drawn. Only when that page is a browse page: from any other YouTube asks for Home itself, with the hook in place by then.",
+   "calls": [
+    "features/adblock/early-browse.js#askAgain.settle"
+   ],
+   "browser": [
+    "MutationObserver"
+   ],
+   "calledBy": [
+    "features/adblock/early-browse.js#filterEarlyBrowse"
+   ]
+  },
+  {
+   "id": "features/adblock/early-browse.js#askAgain.settle",
+   "name": "askAgain.settle",
+   "kind": "arrow",
+   "params": "",
+   "exported": false,
+   "lines": [
+    48,
+    56
+   ],
+   "description": "Settles it at the first page the body names; whether it did.",
+   "selectors": [
+    "BROWSE_PAGE_CLASS"
+   ],
+   "calledBy": [
+    "features/adblock/early-browse.js#askAgain"
+   ]
+  },
+  {
+   "id": "features/adblock/early-browse.js#filterEarlyBrowse",
+   "name": "filterEarlyBrowse",
+   "kind": "function",
+   "params": "",
+   "exported": true,
+   "lines": [
+    65,
+    74
+   ],
+   "description": "Filters the home screen that was asked for before this script. Called once, with the hook in.",
+   "calls": [
+    "features/adblock/early-browse.js#askAgain",
+    "features/adblock/early-browse.js#homeCameFirst",
+    "features/adblock/early-browse.js#refilter",
+    "hooks/resolve-command.ts#ResolveCommandRegistry.getInstance"
+   ],
+   "calledBy": [
+    "userScript.js#(top level)"
+   ]
+  },
+  {
    "id": "features/adblock/emoji-wrap-absent.js#wrapEmojiInTree",
    "name": "wrapEmojiInTree",
    "kind": "function",
@@ -12531,8 +12837,8 @@
    "params": "fn",
    "exported": true,
    "lines": [
-    46,
-    48
+    52,
+    54
    ],
    "description": "Calls `fn` whenever the flags were recomputed (a setting changed).",
    "calledBy": [
@@ -12546,10 +12852,10 @@
    "params": "",
    "exported": false,
    "lines": [
-    54,
-    92
+    60,
+    101
    ],
-   "description": "Recomputes cfgFlags, cfgFlagsNoEmoji and filterState from the settings, then calls the onFlagsChange listeners. Runs at load and on every change of a key in CONFIG_KEYS.",
+   "description": "Recomputes cfgFlags, its two variants and filterState from the settings, then calls the onFlagsChange listeners. Runs at load and on every change of a key in CONFIG_KEYS.",
    "calls": [
     "core/webos.js#getWebOSVersion"
    ],
@@ -12566,7 +12872,8 @@
      "hideEndcards",
      "upgradeThumbnails",
      "enableDeArrow",
-     "enableRowsAhead"
+     "enableRowsAhead",
+     "forceHighResVideo"
     ]
    },
    "calledBy": [
@@ -12581,7 +12888,7 @@
    "exported": false,
    "lines": [
     9,
-    17
+    18
    ],
    "description": "A shelf's title text, from its own title or its header's avatar lockup; '' when it has none.",
    "calledBy": [
@@ -12596,10 +12903,10 @@
    "params": "item",
    "exported": false,
    "lines": [
-    35,
-    69
+    37,
+    71
    ],
-   "description": "Is this item a live stream?\n\nThe badge lives at, from an item in a shelf's item list: lockupViewModel.contentImage.thumbnailViewModel .overlays[].thumbnailBottomOverlayViewModel .badges[].thumbnailBadgeViewModel.badgeStyle\n\nBoth arrays are searched rather than indexed at [0]: a thumbnail carries several overlays (duration, progress, badges) and their order is not guaranteed, so hardcoding the first entry would miss the badge whenever anything else is attached to the thumbnail.\n\nThe older tileRenderer shape is kept as a fallback so this keeps working if the viewModel schema is swapped out again.",
+   "description": "Is this item a live stream?\n\nThe badge lives at, from an item in a shelf's item list: lockupViewModel.contentImage.thumbnailViewModel .overlays[].thumbnailBottomOverlayViewModel.badges[] (or .overlays[].thumbnailOverlayBadgeViewModel.thumbnailBadges[]) .thumbnailBadgeViewModel.badgeStyle\n\nBoth arrays are searched rather than indexed at [0]: a thumbnail carries several overlays (duration, progress, badges) and their order is not guaranteed, so hardcoding the first entry would miss the badge whenever anything else is attached to the thumbnail.\n\nThe older tileRenderer shape is kept as a fallback so this keeps working if the viewModel schema is swapped out again.",
    "calledBy": [
     "features/adblock/item-filters.js#shouldDropItem"
    ]
@@ -12611,8 +12918,8 @@
    "params": "item",
    "exported": false,
    "lines": [
-    74,
-    81
+    76,
+    83
    ],
    "description": "Whether a Shorts item is an ad (flagged in its reelWatchEndpoint, or of the reel-ad video type).",
    "calledBy": [
@@ -12626,10 +12933,10 @@
    "params": "item",
    "exported": false,
    "lines": [
-    84,
-    86
+    86,
+    93
    ],
-   "description": "Whether an item is an ad slot or the home page masthead ad.",
+   "description": "Whether an item is an ad: an ad slot, the home page masthead, a promoted shelf or an ad tile.",
    "calledBy": [
     "features/adblock/item-filters.js#shouldDropItem"
    ]
@@ -12641,8 +12948,8 @@
    "params": "item",
    "exported": false,
    "lines": [
-    89,
-    95
+    96,
+    102
    ],
    "description": "Whether an item is one of the sign-in nudges shown to guests.",
    "calledBy": [
@@ -12656,10 +12963,10 @@
    "params": "item",
    "exported": false,
    "lines": [
-    100,
-    115
+    108,
+    124
    ],
-   "description": "Whether an item is a Short: a Shorts tile, a reel item, or anything that opens the Shorts player.",
+   "description": "Whether an item is a Short: a Shorts tile, a reel item, a lockup of that type (search results), or anything that opens the Shorts player.",
    "calledBy": [
     "features/adblock/item-filters.js#shouldDropItem"
    ]
@@ -12671,10 +12978,10 @@
    "params": "item, flags",
    "exported": false,
    "lines": [
-    122,
-    127
+    131,
+    137
    ],
-   "description": "Whether an item (a tile, a lockup, a nudge) goes under the flags: the one rule for items in a shelf, in a grid or continuation, and bare in a section list.",
+   "description": "Whether an item (a tile, a lockup, a nudge) goes under the flags: the one rule for items in a shelf, in a grid or continuation, and bare in a section list. An empty place in a list stays as sent.",
    "calls": [
     "features/adblock/item-filters.js#hasAdRenderer",
     "features/adblock/item-filters.js#isGuestPrompt",
@@ -12694,8 +13001,8 @@
    "params": "flags",
    "exported": false,
    "lines": [
-    133,
-    135
+    143,
+    145
    ],
    "description": "Whether any check applies to a shelf or to an item under the flags: every one of them counts only with Ad Blocking on (flags.js).",
    "calledBy": [
@@ -12710,8 +13017,8 @@
    "params": "shelf, flags",
    "exported": false,
    "lines": [
-    138,
-    150
+    148,
+    160
    ],
    "description": "Whether a whole shelf goes under the flags: the Shorts shelf by type or title, the titled shelves.",
    "calls": [
@@ -12728,8 +13035,8 @@
    "params": "list, pass",
    "exported": false,
    "lines": [
-    159,
-    163
+    169,
+    173
    ],
    "description": "One nested list filtered, counting the items it had in `pass.had` and the items left in `pass.left`. Declared once, with the pass's state as its argument, rather than as a closure for every shelf of every response. skipEmoji: the caller's wrapEmojiInTree(item) walks the whole section, nested items included.",
    "calls": [
@@ -12747,8 +13054,8 @@
    "params": "item, config, contextName, pass",
    "exported": false,
    "lines": [
-    175,
-    188
+    185,
+    198
    ],
    "description": "Filters a shelf's lists in place and says whether the shelf stays: not when its type or title is blocked, and not when the filtering emptied it. A shelf we emptied has to go with its items: left in place it still has a title and a content box, so the app renders the header plus a <ytlr-ghost-surface> of skeleton tiles and waits forever for content that was already removed (the \"Live now\" row of grey boxes). Only a shelf the filter emptied: one whose content uses some other renderer was never filtered here, and one that arrived with an empty list was not emptied here.",
    "calls": [
@@ -12768,8 +13075,8 @@
    "params": "contents, config, contextName, skipEmoji",
    "exported": true,
    "lines": [
-    191,
-    226
+    201,
+    236
    ],
    "description": "skipEmoji: see filterItems below.",
    "calls": [
@@ -12785,7 +13092,8 @@
     "features/adblock/response-filters.js#filterBrowseTabs",
     "features/adblock/response-filters.js#filterContinuation",
     "features/adblock/response-filters.js#filterMainContent",
-    "features/adblock/response-filters.js#filterPivot"
+    "features/adblock/response-filters.js#filterPivot",
+    "features/adblock/response-filters.js#processActions"
    ]
   },
   {
@@ -12795,8 +13103,8 @@
    "params": "items, config, skipEmoji",
    "exported": true,
    "lines": [
-    230,
-    248
+    240,
+    258
    ],
    "description": "skipEmoji: set when the caller runs its own wrapEmojiInTree over an ancestor of these items, so each tile is walked once.",
    "calls": [
@@ -12806,8 +13114,7 @@
    ],
    "calledBy": [
     "features/adblock/item-filters.js#filterNestedList",
-    "features/adblock/response-filters.js#filterList",
-    "features/adblock/response-filters.js#processActions"
+    "features/adblock/response-filters.js#filterList"
    ]
   },
   {
@@ -12951,12 +13258,13 @@
    "exported": false,
    "lines": [
     76,
-    104
+    105
    ],
-   "description": "Parses a large text (with tracking parameters blanked first when Tracking Block is on, and fancy letters made plain on webOS 5+) and, when it is an InnerTube response, runs the filters on it in place.",
+   "description": "Parses a large text (with tracking parameters blanked first when Tracking Block is on, the previews' own opening changed under Force Max Quality, and fancy letters made plain on webOS 5+) and, when it is an InnerTube response, runs the filters on it in place.",
    "calls": [
     "features/adblock/emoji-wrap.js#mayNeedEmojiWork",
     "features/adblock/parse-hook.js#filterSafely",
+    "features/adblock/text-fixes.js#loadOpenedPreviews",
     "features/adblock/text-fixes.js#stripTrackingParams",
     "features/math-letters.js#plainMathLetters"
    ],
@@ -12971,8 +13279,8 @@
    "params": "data, textLength, flags, text",
    "exported": false,
    "lines": [
-    110,
-    116
+    111,
+    117
    ],
    "description": "filterResponse, with an error logged instead of thrown: a filter bug must never break YouTube's parse.",
    "calls": [
@@ -12989,8 +13297,8 @@
    "params": "data, textLength, flags, text",
    "exported": false,
    "lines": [
-    126,
-    172
+    127,
+    181
    ],
    "description": "Everything done to a parsed response, in order: the codec filter, Load Rows Ahead, the playlist rows' previews (features/playlist-previews.js), the content filters (by schema, the fallback search, or the guide's nav entries), then the thumbnail upgrade, DeArrow and the emoji wrap. `text` is the JSON the response was parsed from (with its trackingParams blanked when Tracking Block is on), for a pass that can tell from it that it has nothing to do; `textLength` is its length as YouTube sent it.",
    "calls": [
@@ -13019,8 +13327,8 @@
    "params": "",
    "exported": true,
    "lines": [
-    182,
-    194
+    191,
+    203
    ],
    "description": "Installs the hook, once, for the life of the page.\n\nEvery switch that lives on it (ads, Shorts, guest prompts, endcards, trackingParams, the legacy emoji rewrite, the thumbnail upgrade, DeArrow) is a flag in flags.js, and filterResponse stops after the rows-ahead pass (its own switch, Load Rows Ahead) while none of them is on; force-codec's offer filter runs inside it as well.",
    "hooks": [
@@ -13098,6 +13406,7 @@
    "calledBy": [
     "features/adblock/fallback.js#applyFallbackFilters",
     "features/adblock/response-filters.js#filterContinuation",
+    "features/adblock/response-filters.js#filterMainContent",
     "features/adblock/response-filters.js#filterShortsSequence"
    ]
   },
@@ -13127,11 +13436,13 @@
    "exported": false,
    "lines": [
     29,
-    32
+    37
    ],
-   "description": "Filters the section list a schema names as a response's main content.",
+   "description": "Filters the section list a schema names as a response's main content, or its bare grid.",
    "calls": [
+    "core/innertube.js#getByPath",
     "features/adblock/item-filters.js#filterSectionList",
+    "features/adblock/response-filters.js#filterList",
     "features/adblock/response-filters.js#sectionListAt"
    ]
   },
@@ -13142,10 +13453,10 @@
    "params": "data, schema, config",
    "exported": false,
    "lines": [
-    35,
-    39
+    40,
+    42
    ],
-   "description": "Filters the ads out of the Shorts player's sequence of upcoming Shorts.",
+   "description": "Filters the ads out of the Shorts player's sequence of upcoming Shorts (and wraps its emoji).",
    "calls": [
     "core/innertube.js#getByPath",
     "features/adblock/response-filters.js#filterList"
@@ -13158,8 +13469,8 @@
    "params": "data, schema, config",
    "exported": false,
    "lines": [
-    45,
-    61
+    48,
+    64
    ],
    "description": "Removes the Shorts and Live tabs from a browse response's tab bar, then filters every tab's sections.",
    "calls": [
@@ -13175,8 +13486,8 @@
    "params": "data, schema, config",
    "exported": false,
    "lines": [
-    67,
-    82
+    70,
+    85
    ],
    "description": "Filters every list shape a continuation (the next rows or items of a page) can arrive in, and wraps its emoji once at the end when the emoji fix is on.",
    "calls": [
@@ -13196,8 +13507,8 @@
    "params": "data, config",
    "exported": false,
    "lines": [
-    85,
-    93
+    88,
+    96
    ],
    "description": "The received actions and endpoints: a body can carry both.",
    "calls": [
@@ -13216,8 +13527,8 @@
    "params": "data, schema, responseType",
    "exported": false,
    "lines": [
-    101,
-    110
+    104,
+    113
    ],
    "description": "The QR-code prompt in the player overlay, found along the path, or on NEXT by search when the path misses. A player response is parsed at every video start and keeps its overlay at the path; a search over it would be a walk of the whole streaming data for nothing.",
    "calls": [
@@ -13235,10 +13546,10 @@
    "params": "data, schema, config, responseType, skipEmoji",
    "exported": false,
    "lines": [
-    113,
-    123
+    116,
+    126
    ],
-   "description": "The pivot (guest prompts) section list, found along the path or by search.",
+   "description": "The pivot (the rows of videos under the player), found along the path or by search.",
    "calls": [
     "features/adblock/item-filters.js#filterSectionList",
     "features/adblock/search.js#atPathOrSearch"
@@ -13254,10 +13565,10 @@
    "params": "data, schema, config, responseType",
    "exported": false,
    "lines": [
-    126,
-    145
+    132,
+    152
    ],
-   "description": "PLAYER and NEXT: player ads, the QR-code prompt, endcards, guest prompts and the legacy emoji fix.",
+   "description": "PLAYER and NEXT: player ads, the QR-code prompt, endcards, the rows under the player and the legacy emoji fix.",
    "calls": [
     "core/innertube.js#getByPath",
     "features/adblock/emoji-wrap.js#wrapEmojiInTree",
@@ -13274,8 +13585,8 @@
    "params": "data, responseType, config",
    "exported": true,
    "lines": [
-    166,
-    180
+    173,
+    187
    ],
    "description": "Runs the filter registered for `responseType`, plus the continuation and received-actions filters when the response carries those beside its main content.",
    "calls": [
@@ -13293,12 +13604,12 @@
    "params": "actions, config, skipEmoji",
    "exported": true,
    "lines": [
-    183,
-    194
+    193,
+    211
    ],
-   "description": "The continuation items carried by received actions or endpoints, filtered.",
+   "description": "The continuation items carried by received actions or endpoints, filtered. They are single tiles or whole rows with tiles inside, so they go through as sections do.",
    "calls": [
-    "features/adblock/item-filters.js#filterItems"
+    "features/adblock/item-filters.js#filterSectionList"
    ],
    "calledBy": [
     "features/adblock/fallback.js#applyFallbackFilters",
@@ -13334,9 +13645,9 @@
    "exported": true,
    "lines": [
     30,
-    49
+    52
    ],
-   "description": "The first value found for each key in `needlesArray`, searching `haystack` breadth-first down to `maxDepth`; stops once all are found.",
+   "description": "The first object (or list) found under each key in `needlesArray`, searching `haystack` breadth-first down to `maxDepth`; stops once all are found.",
    "calls": [
     "core/bounded-search.js#boundedSearch"
    ],
@@ -13472,8 +13783,8 @@
    "params": "text, keys",
    "exported": false,
    "lines": [
-    23,
-    30
+    24,
+    31
    ],
    "description": "The offset of the first of `keys` in `text`, or -1.",
    "calledBy": [
@@ -13487,8 +13798,8 @@
    "params": "code",
    "exported": false,
    "lines": [
-    33,
-    33
+    34,
+    34
    ],
    "description": "Whether whitespace (space, tab, newline, carriage return) is at `code`.",
    "calledBy": [
@@ -13502,8 +13813,8 @@
    "params": "text, from",
    "exported": false,
    "lines": [
-    42,
-    94
+    43,
+    95
    ],
    "description": "The offsets of the trackingParams keys that belong to a kept renderer itself (not to anything inside it), in order: one pass over the text from the first kept renderer, a string at a time (indexOf finds its end), with a stack that says which open objects are kept renderers. Brackets that close objects opened before the scan started find the stack empty and are ignored.",
    "calls": [
@@ -13520,8 +13831,8 @@
    "params": "text, kept",
    "exported": false,
    "lines": [
-    97,
-    113
+    98,
+    114
    ],
    "description": "`text` with every trackingParams blanked but those at the `kept` offsets (ascending).",
    "calledBy": [
@@ -13535,8 +13846,8 @@
    "params": "text",
    "exported": true,
    "lines": [
-    123,
-    131
+    124,
+    132
    ],
    "description": "The JSON text with every string trackingParams blanked, at any depth: one native pass over the text, where a walk of the parsed tree cost more than the parse itself on a browse response and stopped at a depth limit. The same string comes back when the key does not occur. A response with tabs keeps the trackingParams of its tab renderers (KEPT_RENDERER_KEYS), found by one more pass over the text.",
    "calls": [
@@ -13549,14 +13860,44 @@
    ]
   },
   {
+   "id": "features/adblock/text-fixes.js#loadOpenedPreviews",
+   "name": "loadOpenedPreviews",
+   "kind": "function",
+   "params": "text",
+   "exported": true,
+   "lines": [
+    148,
+    150
+   ],
+   "description": "The JSON text with that flag off in every preview's command, for Force Max Quality: the video is then loaded, as OK on the tile loads it, and plays at its best quality, where a preview carried on kept its own low one for about 30 s (NicholasBly/youtube-webos#114, #236). Without the flag YouTube also fades the preview's sound out over its last 6 s, which end just after the opening: the fade is cut to its last moment. Measured by foxi69 on a webOS 26 TV: 4 of 5 opened this way played at 2160p within 13 s, with a pause of 2 to 7 s for the load.",
+   "calledBy": [
+    "features/adblock/parse-hook.js#parseAndFilter"
+   ]
+  },
+  {
+   "id": "features/adblock/tracking-block.js#emptyAnswer",
+   "name": "emptyAnswer",
+   "kind": "function",
+   "params": "",
+   "exported": false,
+   "lines": [
+    21,
+    23
+   ],
+   "description": "The address of an empty answer: a request for it completes with status 200 and no body, so the caller goes on as if its own had arrived. Not data:text/plain, which fails on webOS 3, and on webOS 4 and 5 once a request header is set (seen in Chromium 38, 53 and 67).",
+   "calledBy": [
+    "features/adblock/tracking-block.js#installXHRWrappers.window.XMLHttpRequest.prototype.open"
+   ]
+  },
+  {
    "id": "features/adblock/tracking-block.js#telemetryFetchHandler",
    "name": "telemetryFetchHandler",
    "kind": "arrow",
    "params": "evt",
    "exported": false,
    "lines": [
-    15,
-    23
+    26,
+    34
    ],
    "description": "Cancels a fetch to a telemetry path (the 'request' listener of the fetch hook).",
    "calledBy": [
@@ -13571,8 +13912,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    29,
-    71
+    40,
+    81
    ],
    "description": "Wraps XMLHttpRequest open and send once; the wrappers block telemetry only while Tracking Block is active.",
    "hooks": [
@@ -13590,10 +13931,13 @@
    "params": "method, url",
    "exported": false,
    "lines": [
-    37,
-    62
+    48,
+    72
    ],
-   "description": "Marks a request to a telemetry path and points it at an empty data: URL, so it completes without reaching YouTube."
+   "description": "Marks a request to a telemetry path and points it at an empty answer, so it completes without reaching YouTube.",
+   "calls": [
+    "features/adblock/tracking-block.js#emptyAnswer"
+   ]
   },
   {
    "id": "features/adblock/tracking-block.js#installXHRWrappers.window.XMLHttpRequest.prototype.send",
@@ -13602,8 +13946,8 @@
    "params": "_body",
    "exported": false,
    "lines": [
-    65,
-    69
+    75,
+    79
    ],
    "description": "Sends a marked telemetry request without its body."
   },
@@ -13614,8 +13958,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    74,
-    80
+    84,
+    90
    ],
    "description": "Turns Tracking Block on: the fetch listener, and the XHR wrappers the first time.",
    "calls": [
@@ -13639,8 +13983,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    86,
-    91
+    96,
+    101
    ],
    "description": "Turns Tracking Block off: the fetch listener goes, the XHR wrappers stay and pass everything through.",
    "calls": [
@@ -13658,8 +14002,8 @@
    "params": "",
    "exported": true,
    "lines": [
-    98,
-    103
+    108,
+    113
    ],
    "description": "Puts the network hooks in line with the flags, now and on every change. Whether Tracking Block is on is decided in one place, flags.js (it rides on Ad Blocking); this only follows that flag.",
    "calls": [
@@ -13677,8 +14021,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    100,
-    100
+    110,
+    110
    ],
    "description": "Turns Tracking Block on or off to match cfgFlags.enableTrackingBlock.",
    "calls": [
@@ -13687,6 +14031,83 @@
    ],
    "calledBy": [
     "features/adblock/tracking-block.js#startTrackingBlock"
+   ]
+  },
+  {
+   "id": "features/app-quality-fix.js#strip",
+   "name": "strip",
+   "kind": "function",
+   "params": "",
+   "exported": false,
+   "lines": [
+    27,
+    32
+   ],
+   "description": "Takes the class off <body> if YouTube has put it there, and notes on <html> that it did.",
+   "calledBy": [
+    "features/app-quality-fix.js#start"
+   ]
+  },
+  {
+   "id": "features/app-quality-fix.js#start",
+   "name": "start",
+   "kind": "function",
+   "params": "",
+   "exported": false,
+   "lines": [
+    35,
+    42
+   ],
+   "description": "Starts stripping the class and watching <body> for it; false while there is no <body> yet.",
+   "calls": [
+    "features/app-quality-fix.js#strip"
+   ],
+   "browser": [
+    "MutationObserver"
+   ],
+   "calledBy": [
+    "features/app-quality-fix.js#sync"
+   ]
+  },
+  {
+   "id": "features/app-quality-fix.js#stop",
+   "name": "stop",
+   "kind": "function",
+   "params": "",
+   "exported": false,
+   "lines": [
+    45,
+    52
+   ],
+   "description": "Stops watching and gives YouTube its class back if it had it.",
+   "calledBy": [
+    "features/app-quality-fix.js#sync"
+   ]
+  },
+  {
+   "id": "features/app-quality-fix.js#sync",
+   "name": "sync",
+   "kind": "function",
+   "params": "",
+   "exported": false,
+   "lines": [
+    55,
+    60
+   ],
+   "description": "Follows the setting: on starts the watch (waiting for <body> if needed), off stops it.",
+   "calls": [
+    "core/config.js#configRead",
+    "core/dom.js#pollUntil",
+    "features/app-quality-fix.js#start",
+    "features/app-quality-fix.js#stop"
+   ],
+   "settings": {
+    "read": [
+     "removeLowMemoryStyle"
+    ]
+   },
+   "calledBy": [
+    "features/app-quality-fix.js#(top level)"
    ]
   },
   {
@@ -13997,75 +14418,106 @@
    ]
   },
   {
-   "id": "features/comments-fix.js#isZero",
-   "name": "isZero",
-   "kind": "function",
-   "params": "v",
+   "id": "features/comments-fix.js#namesCloseClass",
+   "name": "namesCloseClass",
+   "kind": "arrow",
+   "params": "selector",
    "exported": false,
    "lines": [
-    51,
-    53
+    61,
+    61
    ],
-   "description": "Whether a CSS length is zero ('0', '0px' or '0rem').",
+   "description": "Whether a selector asks for a closing class.",
    "calledBy": [
-    "features/comments-fix.js#collapses"
+    "features/comments-fix.js#overridesOf"
    ]
   },
   {
-   "id": "features/comments-fix.js#collapses",
-   "name": "collapses",
+   "id": "features/comments-fix.js#isZero",
+   "name": "isZero",
+   "kind": "arrow",
+   "params": "value",
+   "exported": false,
+   "lines": [
+    64,
+    64
+   ],
+   "description": "Whether a CSS length is zero, in any unit.",
+   "calledBy": [
+    "features/comments-fix.js#undoCollapse"
+   ]
+  },
+  {
+   "id": "features/comments-fix.js#undoCollapse",
+   "name": "undoCollapse",
+   "kind": "function",
+   "params": "style",
+   "exported": false,
+   "lines": [
+    67,
+    74
+   ],
+   "description": "The declarations that undo what a rule's style collapses; none when it collapses nothing.",
+   "calls": [
+    "features/comments-fix.js#isZero"
+   ],
+   "calledBy": [
+    "features/comments-fix.js#overridesOf"
+   ]
+  },
+  {
+   "id": "features/comments-fix.js#overridesOf",
+   "name": "overridesOf",
    "kind": "function",
    "params": "rule",
    "exported": false,
    "lines": [
-    56,
-    68
+    77,
+    86
    ],
-   "description": "Whether a style rule's selector names a closing class and its style collapses the element.",
+   "description": "The override rules for one of YouTube's: one for each selector of a closing panel it collapses.",
    "calls": [
-    "features/comments-fix.js#isZero"
-   ],
-   "selectors": [
-    "PANEL_CLOSING_CLASSES"
+    "features/comments-fix.js#namesCloseClass",
+    "features/comments-fix.js#undoCollapse"
    ],
    "calledBy": [
-    "features/comments-fix.js#findCollapsingSelectors.walk"
+    "features/comments-fix.js#findOverrides.walk"
    ]
   },
   {
-   "id": "features/comments-fix.js#findCollapsingSelectors",
-   "name": "findCollapsingSelectors",
+   "id": "features/comments-fix.js#findOverrides",
+   "name": "findOverrides",
    "kind": "function",
    "params": "",
    "exported": false,
    "lines": [
-    71,
-    108
+    89,
+    126
    ],
-   "description": "The selectors of every collapsing rule in every stylesheet, tested as they are met.",
+   "description": "The overrides for every collapsing rule in every stylesheet.",
    "calls": [
-    "features/comments-fix.js#findCollapsingSelectors.walk"
+    "features/comments-fix.js#findOverrides.walk"
    ],
    "calledBy": [
     "features/comments-fix.js#applyFix"
    ]
   },
   {
-   "id": "features/comments-fix.js#findCollapsingSelectors.walk",
-   "name": "findCollapsingSelectors.walk",
+   "id": "features/comments-fix.js#findOverrides.walk",
+   "name": "findOverrides.walk",
    "kind": "arrow",
    "params": "list",
    "exported": false,
    "lines": [
-    78,
-    88
+    96,
+    106
    ],
-   "description": "Collects the selectors of the rules that collapse a closing panel, descending into @media and @supports blocks.",
+   "description": "Collects the overrides for the rules that collapse a closing panel, descending into @media and @supports blocks.",
    "calls": [
-    "features/comments-fix.js#collapses"
+    "features/comments-fix.js#overridesOf"
    ],
    "calledBy": [
-    "features/comments-fix.js#findCollapsingSelectors"
+    "features/comments-fix.js#findOverrides"
    ]
   },
   {
@@ -14075,12 +14527,12 @@
    "params": "fromStartup",
    "exported": false,
    "lines": [
-    115,
-    148
+    133,
+    159
    ],
    "description": "Writes the override that keeps a closing comments or description panel laid out but invisible, for the rules the scan found (a broad fallback rule while none are); a scan triggered by focus counts toward MAX_SCANS.",
    "calls": [
-    "features/comments-fix.js#findCollapsingSelectors"
+    "features/comments-fix.js#findOverrides"
    ],
    "calledBy": [
     "features/comments-fix.js#onFocusIn",
@@ -14094,8 +14546,8 @@
    "params": "e",
    "exported": false,
    "lines": [
-    159,
-    167
+    170,
+    178
    ],
    "description": "Runs the scan when the focus enters the comments panel; removes itself once the rules are found or the scans are used up.",
    "calls": [
@@ -14112,8 +14564,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    182,
-    191
+    193,
+    202
    ],
    "description": "Scans at start-up and again every STARTUP_RETRY_MS until the rules are found or the stylesheets stop changing.",
    "calls": [
@@ -14150,7 +14602,7 @@
    ],
    "description": "Drops the sweep waiting for its moment.",
    "calledBy": [
-    "features/dearrow/index.js#restoreTiles"
+    "features/dearrow/index.js#wipe"
    ]
   },
   {
@@ -14182,39 +14634,21 @@
    ]
   },
   {
-   "id": "features/dearrow/index.js#restoreTiles",
-   "name": "restoreTiles",
-   "kind": "function",
-   "params": "",
-   "exported": false,
-   "lines": [
-    46,
-    49
-   ],
-   "description": "Puts YouTube's own titles and thumbnails back on screen; a pending sweep would undo it.",
-   "calls": [
-    "features/dearrow/index.js#cancelSweep",
-    "features/dearrow/sweep.js#sweepTiles"
-   ],
-   "calledBy": [
-    "features/dearrow/index.js#wipe"
-   ]
-  },
-  {
    "id": "features/dearrow/index.js#wipe",
    "name": "wipe",
    "kind": "function",
    "params": "",
    "exported": false,
    "lines": [
-    56,
-    64
+    51,
+    62
    ],
-   "description": "Forgets everything (too many videos remembered, or DeArrow switched off): originals back on screen and in the stored responses while they are still known, then the videos, the queue and the thumbnails, whose blobs are freed.",
+   "description": "Forgets everything (too many videos remembered, or DeArrow switched off): originals back on screen and in the stored responses while they are still known, then the videos, the queue and the thumbnails, whose blobs are freed. Returns the videos that have a tile on screen.",
    "calls": [
-    "features/dearrow/index.js#restoreTiles",
+    "features/dearrow/index.js#cancelSweep",
     "features/dearrow/lookup.js#clearQueue",
     "features/dearrow/state.js#nextGeneration",
+    "features/dearrow/sweep.js#sweepTiles",
     "features/dearrow/thumbs.js#forgetThumbs",
     "features/dearrow/tiles.js#unpatchResponses"
    ],
@@ -14224,17 +14658,52 @@
    ]
   },
   {
+   "id": "features/dearrow/index.js#keepOnScreen",
+   "name": "keepOnScreen",
+   "kind": "function",
+   "params": "rendered",
+   "exported": false,
+   "lines": [
+    68,
+    78
+   ],
+   "description": "Remembers `rendered` again after a wipe, with the answers they had, and decides what they show: no response to come names the tiles already on screen, which would keep YouTube's originals.",
+   "calls": [
+    "features/dearrow/lookup.js#queueLookups"
+   ],
+   "calledBy": [
+    "features/dearrow/index.js#applyDeArrow"
+   ]
+  },
+  {
+   "id": "features/dearrow/index.js#namesTiles",
+   "name": "namesTiles",
+   "kind": "arrow",
+   "params": "text",
+   "exported": false,
+   "lines": [
+    88,
+    90
+   ],
+   "description": "Whether a response's JSON text holds a video tile's key.",
+   "calledBy": [
+    "features/dearrow/index.js#applyDeArrow"
+   ]
+  },
+  {
    "id": "features/dearrow/index.js#applyDeArrow",
    "name": "applyDeArrow",
    "kind": "function",
    "params": "data, responseType, text",
    "exported": true,
    "lines": [
-    85,
-    99
+    108,
+    122
    ],
-   "description": "The parse hook's step (adblock/parse-hook.js) for an InnerTube response: its video tiles get what is decided, new videos are queued for a lookup, and the rendered tiles are swept a moment later. Player responses carry no tiles and are skipped, and so is the walk of a response whose JSON `text` holds no tile key: comments, live chat, the guide and the settings pages are thousands of nodes with nothing in them to find, and one native scan of the text says so (a key quoted inside a string value has its quotes escaped there, so it is not taken for one).",
+   "description": "The parse hook's step (adblock/parse-hook.js) for an InnerTube response: its video tiles get what is decided, new videos are queued for a lookup, and the rendered tiles are swept a moment later. Player responses carry no tiles and are skipped, and so is the walk of a response whose JSON `text` holds no tile key: comments, live chat, the guide and the settings pages are thousands of nodes with nothing in them to find, and a native scan of the text for each key says so (a key quoted inside a string value has its quotes escaped there, so it is not taken for one).",
    "calls": [
+    "features/dearrow/index.js#keepOnScreen",
+    "features/dearrow/index.js#namesTiles",
     "features/dearrow/index.js#scheduleSweep",
     "features/dearrow/index.js#wipe",
     "features/dearrow/lookup.js#queueLookups",
@@ -14252,8 +14721,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    108,
-    122
+    131,
+    145
    ],
    "description": "A DeArrow setting changed: everything is decided again (answers already fetched are reused), newest first, since those are the videos likely on screen. Turned off, YouTube's own come back everywhere and everything DeArrow kept goes with them: up to BLOB_BUDGET of thumbnail copies would otherwise stay in memory for the rest of the session.",
    "calls": [
@@ -14280,8 +14749,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    26,
-    26
+    28,
+    28
    ],
    "description": "Called with the video when what its tiles should show changed (index.js).",
    "calledBy": [
@@ -14295,8 +14764,8 @@
    "params": "fn",
    "exported": true,
    "lines": [
-    29,
-    31
+    31,
+    33
    ],
    "description": "Sets what runs (with the video) when a video's title or thumbnail changed.",
    "calledBy": [
@@ -14310,8 +14779,8 @@
    "params": "videoId, time",
    "exported": false,
    "lines": [
-    34,
-    34
+    36,
+    36
    ],
    "description": "The thumbnail server's URL for the frame of `videoId` at `time` seconds.",
    "calledBy": [
@@ -14325,10 +14794,32 @@
    "params": "video",
    "exported": false,
    "lines": [
-    42,
-    47
+    44,
+    49
    ],
    "description": "The random frame's time in seconds, from the server's random position and the video's length (sent even for videos nobody submitted anything for), so the frame is the one other DeArrow users already had rendered; null without an answer (offline), and the auto-generated frame stays.",
+   "calledBy": [
+    "features/dearrow/lookup.js#resolveThumb"
+   ]
+  },
+  {
+   "id": "features/dearrow/lookup.js#retryFrame",
+   "name": "retryFrame",
+   "kind": "function",
+   "params": "url, videoId, gen, show, delays",
+   "exported": false,
+   "lines": [
+    55,
+    63
+   ],
+   "description": "Asks for the server's frame at `url` again after each delay, until it comes (then `show` gets it) or the delays run out. Not awaited: the lookup moves on to the next video meanwhile.",
+   "calls": [
+    "features/dearrow/state.js#currentGeneration",
+    "features/dearrow/thumbs.js#loadThumb"
+   ],
+   "browser": [
+    "setTimeout"
+   ],
    "calledBy": [
     "features/dearrow/lookup.js#resolveThumb"
    ]
@@ -14340,16 +14831,18 @@
    "params": "videoId, video, gen, show",
    "exported": false,
    "lines": [
-    55,
-    110
+    74,
+    123
    ],
-   "description": "Decides the thumbnail, calling show(thumb, crowdsourced) with each improvement: a trusted crowdsourced frame, or the fallback the settings pick (YouTube's own, a blank, one of YouTube's auto-generated frames, or a random frame with the start frame standing in until the server has rendered it).",
+   "description": "Decides the thumbnail, calling show(thumb, crowdsourced) with each improvement: a trusted crowdsourced frame (YouTube's thumbnail stays until the server has rendered it), or the fallback the settings pick (YouTube's own, a blank, one of YouTube's auto-generated frames, or a random frame with the start frame standing in meanwhile). generateNow has the server render the frame ahead of others, officialTime says that it is one somebody submitted, as the extension asks for them.",
    "calls": [
     "core/config.js#configRead",
     "features/dearrow/lookup.js#randomFrameTime",
-    "features/dearrow/lookup.js#resolveThumb.retry",
+    "features/dearrow/lookup.js#resolveThumb.showSubmitted",
+    "features/dearrow/lookup.js#retryFrame",
     "features/dearrow/lookup.js#thumbnailUrl",
     "features/dearrow/thumbs.js#loadThumb",
+    "features/dearrow/thumbs.js#namedDataUrl",
     "features/dearrow/titles.js#isTrusted"
    ],
    "settings": {
@@ -14363,23 +14856,16 @@
    ]
   },
   {
-   "id": "features/dearrow/lookup.js#resolveThumb.retry",
-   "name": "resolveThumb.retry",
+   "id": "features/dearrow/lookup.js#resolveThumb.showSubmitted",
+   "name": "resolveThumb.showSubmitted",
    "kind": "arrow",
-   "params": "delays",
+   "params": "thumb",
    "exported": false,
    "lines": [
-    100,
-    108
+    84,
+    84
    ],
-   "description": "Asks for the random frame again after the next delay, until it comes or the delays run out.",
-   "calls": [
-    "features/dearrow/state.js#currentGeneration",
-    "features/dearrow/thumbs.js#loadThumb"
-   ],
-   "browser": [
-    "setTimeout"
-   ],
+   "description": "The submitted frame, or null for YouTube's own.",
    "calledBy": [
     "features/dearrow/lookup.js#resolveThumb"
    ]
@@ -14391,8 +14877,8 @@
    "params": "videoId, video",
    "exported": false,
    "lines": [
-    113,
-    132
+    126,
+    145
    ],
    "description": "Decides `video`'s title, then its thumbnail; output from an older generation is dropped.",
    "calls": [
@@ -14413,18 +14899,40 @@
    ]
   },
   {
+   "id": "features/dearrow/lookup.js#retryLookup",
+   "name": "retryLookup",
+   "kind": "function",
+   "params": "videoId, video",
+   "exported": false,
+   "lines": [
+    151,
+    157
+   ],
+   "description": "A lookup that failed is queued again after the next of LOOKUP_RETRIES_MS, unless the video was forgotten or answered meanwhile; after the last one it is left alone.",
+   "calls": [
+    "features/dearrow/lookup.js#queueLookups"
+   ],
+   "browser": [
+    "setTimeout"
+   ],
+   "calledBy": [
+    "features/dearrow/lookup.js#fetchBranding"
+   ]
+  },
+  {
    "id": "features/dearrow/lookup.js#fetchBranding",
    "name": "fetchBranding",
    "kind": "function",
    "params": "videoId, video",
    "exported": false,
    "lines": [
-    139,
-    155
+    166,
+    189
    ],
-   "description": "The branding answer of one video, asked for once however often it is looked up: a 404 (nobody submitted anything) still carries the random frame time and the length. Resolves with the answer, or null (offline, blocked, slow).",
+   "description": "Asks for the branding answer of one video and keeps it in its record: once while the request runs, however often the video is looked up. A 404 (nobody submitted anything) still carries the random frame time and the length; no answer (offline, blocked, slow) leaves the video unanswered, to be asked again.",
    "calls": [
-    "core/fetch-timeout.js#fetchJsonWithTimeout"
+    "core/fetch-timeout.js#fetchJsonWithTimeout",
+    "features/dearrow/lookup.js#retryLookup"
    ],
    "calledBy": [
     "features/dearrow/lookup.js#lookup"
@@ -14437,10 +14945,10 @@
    "params": "videoId",
    "exported": false,
    "lines": [
-    158,
-    170
+    192,
+    202
    ],
-   "description": "Asks about one video (once), then decides what its tiles show.",
+   "description": "Asks about one video (once it answered), then decides what its tiles show.",
    "calls": [
     "features/dearrow/lookup.js#fetchBranding",
     "features/dearrow/lookup.js#resolve"
@@ -14456,8 +14964,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    173,
-    184
+    205,
+    216
    ],
    "description": "Starts queued lookups until MAX_CONCURRENT run.",
    "calls": [
@@ -14482,8 +14990,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    178,
-    181
+    210,
+    213
    ],
    "description": "One lookup done: start the next.",
    "calls": [
@@ -14500,8 +15008,8 @@
    "params": "ids",
    "exported": true,
    "lines": [
-    187,
-    190
+    219,
+    222
    ],
    "description": "Queues `ids` for a lookup, in order, and starts what can start.",
    "calls": [
@@ -14509,7 +15017,9 @@
    ],
    "calledBy": [
     "features/dearrow/index.js#applyDeArrow",
-    "features/dearrow/index.js#onSettingsChange"
+    "features/dearrow/index.js#keepOnScreen",
+    "features/dearrow/index.js#onSettingsChange",
+    "features/dearrow/lookup.js#retryLookup"
    ]
   },
   {
@@ -14519,8 +15029,8 @@
    "params": "",
    "exported": true,
    "lines": [
-    193,
-    195
+    225,
+    227
    ],
    "description": "Empties the queue (lookups already running finish, their output dropped by generation).",
    "calledBy": [
@@ -14535,13 +15045,13 @@
    "params": "",
    "exported": true,
    "lines": [
-    24,
-    24
+    26,
+    26
    ],
    "description": "The current generation.",
    "calledBy": [
     "features/dearrow/lookup.js#resolve",
-    "features/dearrow/lookup.js#resolveThumb.retry"
+    "features/dearrow/lookup.js#retryFrame"
    ]
   },
   {
@@ -14551,8 +15061,8 @@
    "params": "",
    "exported": true,
    "lines": [
-    27,
-    29
+    29,
+    31
    ],
    "description": "Starts a new generation: work begun before it drops its output.",
    "calledBy": [
@@ -14567,8 +15077,8 @@
    "params": "el, text",
    "exported": false,
    "lines": [
-    22,
-    26
+    24,
+    28
    ],
    "description": "Replaces an element's text, editing its one text node where it has one: the renderer keeps a handle on that node and reuses the tile for other videos.",
    "calledBy": [
@@ -14579,13 +15089,13 @@
    "id": "features/dearrow/sweep.js#tileVideo",
    "name": "tileVideo",
    "kind": "function",
-   "params": "thumbEl",
+   "params": "tile, thumbEl",
    "exported": false,
    "lines": [
-    29,
-    36
+    35,
+    44
    ],
-   "description": "The video a rendered tile shows, from its thumbnail, or undefined.",
+   "description": "The video a rendered tile shows, from its thumbnail, or undefined. A playlist or a mix shows the thumbnail of one of its videos under a name of its own, so a tile whose data names anything but a video is none.",
    "calls": [
     "features/dearrow/thumbs.js#thumbOwner"
    ],
@@ -14600,8 +15110,8 @@
    "params": "thumbEl, video, want",
    "exported": false,
    "lines": [
-    39,
-    54
+    47,
+    62
    ],
    "description": "One tile's thumbnail: DeArrow's on top (`want`), or YouTube's back when DeArrow put one there.",
    "calledBy": [
@@ -14615,8 +15125,8 @@
    "params": "titleEl, video, want",
    "exported": false,
    "lines": [
-    57,
-    64
+    65,
+    72
    ],
    "description": "One tile's title: DeArrow's (`want`), or YouTube's back when the text is still DeArrow's.",
    "calls": [
@@ -14633,8 +15143,8 @@
    "params": "tile, hide",
    "exported": false,
    "lines": [
-    73,
-    95
+    81,
+    103
    ],
    "description": "The DeArrow badges YouTube drew in a tile (the text BADGE_MARK): the logo drawn over the mark, or with `hide` the whole badge hidden (DeArrow or its badge switched off, until YouTube draws the tile again without it).",
    "selectors": [
@@ -14655,10 +15165,10 @@
    "params": "restoreAll",
    "exported": true,
    "lines": [
-    101,
-    114
+    110,
+    126
    ],
-   "description": "Brings every rendered tile in line with what is decided for its video; with `restoreAll`, puts back every original this feature replaced (DeArrow off).",
+   "description": "Brings every rendered tile in line with what is decided for its video; with `restoreAll`, puts back every original this feature replaced (DeArrow off). Returns the videos that have a rendered tile.",
    "calls": [
     "core/config.js#configRead",
     "features/dearrow/sweep.js#sweepBadges",
@@ -14673,7 +15183,7 @@
    },
    "selectors": [
     "TILE",
-    "THUMBNAIL_TILE",
+    "THUMBNAIL_NODES",
     "TILE_TITLE"
    ],
    "browser": [
@@ -14681,8 +15191,24 @@
     "querySelector"
    ],
    "calledBy": [
-    "features/dearrow/index.js#restoreTiles",
-    "features/dearrow/index.js#scheduleSweep"
+    "features/dearrow/index.js#scheduleSweep",
+    "features/dearrow/index.js#wipe"
+   ]
+  },
+  {
+   "id": "features/dearrow/thumbs.js#namedDataUrl",
+   "name": "namedDataUrl",
+   "kind": "arrow",
+   "params": "dataUrl, videoId",
+   "exported": true,
+   "lines": [
+    33,
+    34
+   ],
+   "description": "An image data URL that also names its video, which is how the sweep finds the tile again (VIDEO_ID_RE). As a parameter of the media type, which every engine skips: Chromium before 72 (webOS 3 to 5) takes a #fragment for a part of the image, which then does not load.",
+   "calledBy": [
+    "features/dearrow/lookup.js#resolveThumb",
+    "features/dearrow/thumbs.js#drawCopy.img.onload"
    ]
   },
   {
@@ -14692,10 +15218,10 @@
    "params": "",
    "exported": false,
    "lines": [
-    25,
-    26
+    37,
+    38
    ],
-   "description": "Whether canvas can make blobs here (Chrome 50+); webOS 3 and 4 make data URLs.",
+   "description": "Whether canvas can make blobs here (Chrome 50+); webOS 3 makes data URLs.",
    "calledBy": [
     "features/dearrow/thumbs.js#copyWidth",
     "features/dearrow/thumbs.js#thumbsFull"
@@ -14708,8 +15234,8 @@
    "params": "url",
    "exported": true,
    "lines": [
-    29,
-    29
+    41,
+    41
    ],
    "description": "The video a copy shows, or undefined for any other URL.",
    "calledBy": [
@@ -14723,10 +15249,10 @@
    "params": "",
    "exported": true,
    "lines": [
-    35,
-    36
+    47,
+    48
    ],
-   "description": "Whether the kept copies are at their limit: CACHE_LIMIT of them, or their weight at BLOB_BUDGET (DATA_URL_BUDGET for data URLs, on webOS 3 and 4).",
+   "description": "Whether the kept copies are at their limit: CACHE_LIMIT of them, or their weight at BLOB_BUDGET (DATA_URL_BUDGET for data URLs, on webOS 3).",
    "calls": [
     "features/dearrow/thumbs.js#canBlob"
    ],
@@ -14741,8 +15267,8 @@
    "params": "",
    "exported": true,
    "lines": [
-    42,
-    46
+    54,
+    58
    ],
    "description": "How wide copies are drawn now: as wide as Max Thumbnail Quality's strategy makes YouTube's tiles (COPY_WIDTHS), DATA_URL_WIDTH for data URLs.",
    "calls": [
@@ -14766,15 +15292,37 @@
    "params": "url, videoId, width, key",
    "exported": false,
    "lines": [
-    54,
-    107
+    68,
+    134
    ],
-   "description": "Downloads `url` and resolves with a copy `width` wide (never wider than the source), cropped to 16:9 (which also trims the letterbox of YouTube's 4:3 hq1 to hq3 frames); null when the image does not load (the thumbnail server answers 204 for a frame it has not rendered yet) or cannot be drawn.",
+   "description": "Downloads `url` and resolves with a copy `width` wide (never wider than the source), cropped to 16:9 (which also trims the letterbox of YouTube's 4:3 hq1 to hq3 frames); null when the image does not load (the thumbnail server answers 204 for a frame it has not rendered yet) or not in time, is the 120 px grey one YouTube answers for a frame a video has not (a live stream), or cannot be drawn.",
+   "calls": [
+    "features/dearrow/thumbs.js#drawCopy.done"
+   ],
    "browser": [
-    "Image"
+    "Image",
+    "setTimeout"
    ],
    "calledBy": [
     "features/dearrow/thumbs.js#loadThumb"
+   ]
+  },
+  {
+   "id": "features/dearrow/thumbs.js#drawCopy.done",
+   "name": "drawCopy.done",
+   "kind": "arrow",
+   "params": "copy",
+   "exported": false,
+   "lines": [
+    73,
+    77
+   ],
+   "description": "Settles the copy; the first outcome counts, the image's own or the timeout.",
+   "calledBy": [
+    "features/dearrow/thumbs.js#drawCopy",
+    "features/dearrow/thumbs.js#drawCopy.img.onerror",
+    "features/dearrow/thumbs.js#drawCopy.img.onload",
+    "features/dearrow/thumbs.js#drawCopy.img.onload.finish"
    ]
   },
   {
@@ -14784,10 +15332,13 @@
    "params": "",
    "exported": false,
    "lines": [
-    59,
-    59
+    81,
+    81
    ],
-   "description": "Not loaded (204 for a frame not rendered yet, a network error): no copy."
+   "description": "Not loaded (204 for a frame not rendered yet, a network error): no copy.",
+   "calls": [
+    "features/dearrow/thumbs.js#drawCopy.done"
+   ]
   },
   {
    "id": "features/dearrow/thumbs.js#drawCopy.img.onload",
@@ -14796,12 +15347,14 @@
    "params": "",
    "exported": false,
    "lines": [
-    61,
-    104
+    83,
+    131
    ],
    "description": "Loaded: draws the copy.",
    "calls": [
-    "features/dearrow/thumbs.js#drawCopy.img.onload.finish"
+    "features/dearrow/thumbs.js#drawCopy.done",
+    "features/dearrow/thumbs.js#drawCopy.img.onload.finish",
+    "features/dearrow/thumbs.js#namedDataUrl"
    ]
   },
   {
@@ -14811,10 +15364,13 @@
    "params": "copy, weight",
    "exported": false,
    "lines": [
-    69,
-    76
+    91,
+    103
    ],
    "description": "Remembers the copy and its weight, if there is one, and resolves with it.",
+   "calls": [
+    "features/dearrow/thumbs.js#drawCopy.done"
+   ],
    "calledBy": [
     "features/dearrow/thumbs.js#drawCopy.img.onload"
    ]
@@ -14826,8 +15382,8 @@
    "params": "url, videoId",
    "exported": true,
    "lines": [
-    110,
-    122
+    137,
+    150
    ],
    "description": "The copy of `url` for `videoId` at the current width: the one kept, the download in flight, or a new one.",
    "calls": [
@@ -14836,7 +15392,7 @@
    ],
    "calledBy": [
     "features/dearrow/lookup.js#resolveThumb",
-    "features/dearrow/lookup.js#resolveThumb.retry"
+    "features/dearrow/lookup.js#retryFrame"
    ]
   },
   {
@@ -14846,10 +15402,10 @@
    "params": "",
    "exported": true,
    "lines": [
-    125,
-    132
+    153,
+    162
    ],
-   "description": "Drops every copy, freeing the blobs.",
+   "description": "Drops every copy, freeing the blobs; one still being drawn is freed once it is done.",
    "calledBy": [
     "features/dearrow/index.js#wipe"
    ]
@@ -14861,11 +15417,58 @@
    "params": "text",
    "exported": false,
    "lines": [
-    37,
-    40
+    42,
+    45
    ],
    "description": "\"1:02:03\" -> 3723 seconds; null for anything else.",
    "calledBy": [
+    "features/dearrow/tiles.js#readTile"
+   ]
+  },
+  {
+   "id": "features/dearrow/tiles.js#videoTileOf",
+   "name": "videoTileOf",
+   "kind": "function",
+   "params": "node",
+   "exported": false,
+   "lines": [
+    48,
+    53
+   ],
+   "description": "The video tile `node` holds (a tileRenderer or a lockupViewModel), or null.",
+   "calledBy": [
+    "features/dearrow/tiles.js#patchResponseTiles"
+   ]
+  },
+  {
+   "id": "features/dearrow/tiles.js#titleOf",
+   "name": "titleOf",
+   "kind": "arrow",
+   "params": "tile",
+   "exported": false,
+   "lines": [
+    56,
+    59
+   ],
+   "description": "A tile's title object ({ simpleText } or { runs }, { content } on a lockup), or null.",
+   "calledBy": [
+    "features/dearrow/tiles.js#originalOf",
+    "features/dearrow/tiles.js#readTile"
+   ]
+  },
+  {
+   "id": "features/dearrow/tiles.js#thumbnailOf",
+   "name": "thumbnailOf",
+   "kind": "arrow",
+   "params": "tile",
+   "exported": false,
+   "lines": [
+    62,
+    65
+   ],
+   "description": "The object that holds a tile's thumbnails (`thumbnails`, `sources` on a lockup), or null.",
+   "calledBy": [
+    "features/dearrow/tiles.js#originalOf",
     "features/dearrow/tiles.js#readTile"
    ]
   },
@@ -14876,12 +15479,14 @@
    "params": "tile",
    "exported": false,
    "lines": [
-    43,
-    63
+    68,
+    89
    ],
    "description": "What YouTube sent for a tile: its title, its thumbnail URL and its length in seconds.",
    "calls": [
-    "features/dearrow/tiles.js#parseDuration"
+    "features/dearrow/tiles.js#parseDuration",
+    "features/dearrow/tiles.js#thumbnailOf",
+    "features/dearrow/tiles.js#titleOf"
    ],
    "calledBy": [
     "features/dearrow/tiles.js#patchResponseTiles"
@@ -14894,8 +15499,8 @@
    "params": "tile",
    "exported": false,
    "lines": [
-    66,
-    75
+    92,
+    101
    ],
    "description": "The item lists of a tile's metadata lines (each line's lineRenderer.items).",
    "calledBy": [
@@ -14910,8 +15515,8 @@
    "params": "item",
    "exported": false,
    "lines": [
-    78,
-    78
+    104,
+    104
    ],
    "description": "Whether a metadata line item is a badge (\"4K\", \"HD\", \"CC\"), not text.",
    "calledBy": [
@@ -14926,8 +15531,8 @@
    "params": "lists",
    "exported": false,
    "lines": [
-    81,
-    90
+    107,
+    116
    ],
    "description": "Remembers the first real badge seen, without its label, as the shape of the DeArrow badge.",
    "calls": [
@@ -14944,8 +15549,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    96,
-    105
+    122,
+    131
    ],
    "description": "A DeArrow badge for a metadata line: the learned badge with BADGE_MARK as its label, which the sweep (sweep.js) draws as the DeArrow logo.",
    "calledBy": [
@@ -14959,8 +15564,8 @@
    "params": "lists",
    "exported": false,
    "lines": [
-    112,
-    119
+    138,
+    145
    ],
    "description": "Where the DeArrow badge goes: after the last badge of the line that has one (next to \"4K\"), else at the start of the last line (the one with the views and the age). Returns [items, index], or null for a tile without lines.",
    "calls": [
@@ -14977,10 +15582,14 @@
    "params": "tile",
    "exported": false,
    "lines": [
-    122,
-    138
+    148,
+    167
    ],
    "description": "The record of what YouTube had in `tile`, made the first time DeArrow writes to it.",
+   "calls": [
+    "features/dearrow/tiles.js#thumbnailOf",
+    "features/dearrow/tiles.js#titleOf"
+   ],
    "calledBy": [
     "features/dearrow/tiles.js#applyToTile"
    ]
@@ -14992,8 +15601,8 @@
    "params": "rec",
    "exported": false,
    "lines": [
-    141,
-    146
+    170,
+    179
    ],
    "description": "Puts YouTube's own title back into a tile.",
    "calledBy": [
@@ -15008,8 +15617,8 @@
    "params": "rec",
    "exported": false,
    "lines": [
-    149,
-    155
+    182,
+    188
    ],
    "description": "Takes the DeArrow badge back out of its metadata line.",
    "calledBy": [
@@ -15024,8 +15633,8 @@
    "params": "tile, video",
    "exported": false,
    "lines": [
-    162,
-    196
+    195,
+    233
    ],
    "description": "Writes what is decided for `video` into a tile of a response: its title and thumbnail (YouTube's own where nothing is), and the badge while either is a crowdsourced one and the badge setting is on.",
    "calls": [
@@ -15054,8 +15663,8 @@
    "params": "video",
    "exported": true,
    "lines": [
-    199,
-    202
+    236,
+    239
    ],
    "description": "Writes what is now decided for `video` into every tile of it remembered from the responses.",
    "calls": [
@@ -15072,8 +15681,8 @@
    "params": "",
    "exported": true,
    "lines": [
-    205,
-    218
+    242,
+    255
    ],
    "description": "Puts YouTube's own titles, thumbnails and lines back into every stored response edited.",
    "calls": [
@@ -15092,8 +15701,8 @@
    "params": "video, tile",
    "exported": false,
    "lines": [
-    221,
-    228
+    258,
+    265
    ],
    "description": "Remembers `tile` as one of `video`'s (the last TILES_PER_VIDEO of them).",
    "calledBy": [
@@ -15107,8 +15716,8 @@
    "params": "data",
    "exported": true,
    "lines": [
-    236,
-    287
+    273,
+    322
    ],
    "description": "Walks a parsed response breadth first (so videos come in screen order), bounded by SCAN_MAX_NODES and SCAN_MAX_DEPTH: each video tile is remembered, and written to when its video is decided. Returns the ids of the videos seen for the first time, now waiting for a lookup.",
    "calls": [
@@ -15116,7 +15725,8 @@
     "features/dearrow/tiles.js#learnBadge",
     "features/dearrow/tiles.js#lineItemLists",
     "features/dearrow/tiles.js#readTile",
-    "features/dearrow/tiles.js#remember"
+    "features/dearrow/tiles.js#remember",
+    "features/dearrow/tiles.js#videoTileOf"
    ],
    "calledBy": [
     "features/dearrow/index.js#applyDeArrow"
@@ -15214,13 +15824,25 @@
    "params": "",
    "exported": false,
    "lines": [
-    19,
-    24
+    21,
+    31
    ],
-   "description": "Links Google's Noto Sans Arabic and Math stylesheet, the fonts emoji-font.css falls back to for characters webOS 3/4 cannot draw.",
+   "description": "Links Google's Noto Sans Arabic and Math stylesheet, the fonts emoji-font.css falls back to for characters webOS 3/4 cannot draw. For print until it has arrived: while a stylesheet that applies is on its way, webOS 3's engine draws nothing new, so Home stayed empty until Google Fonts had answered (or, with it blocked in the network, until the request gave up).",
    "calledBy": [
     "features/emoji-font/index.js#(top level)"
    ]
+  },
+  {
+   "id": "features/emoji-font/index.js#linkNotoFonts.link.onload",
+   "name": "linkNotoFonts.link.onload",
+   "kind": "assigned",
+   "params": "",
+   "exported": false,
+   "lines": [
+    26,
+    28
+   ],
+   "description": "The stylesheet has arrived: it applies from here on."
   },
   {
    "id": "features/emoji-font/observer.js#manageObserverState",
@@ -16403,18 +17025,34 @@
    "description": "The Playback Speed 1x shortcut: nothing to reset."
   },
   {
+   "id": "features/playlist-previews.js#onlyLogs",
+   "name": "onlyLogs",
+   "kind": "arrow",
+   "params": "command",
+   "exported": false,
+   "lines": [
+    20,
+    21
+   ],
+   "description": "Whether a command holds nothing but what YouTube logs with it.",
+   "calledBy": [
+    "features/playlist-previews.js#dropPlaylistRowPreviews"
+   ]
+  },
+  {
    "id": "features/playlist-previews.js#dropPlaylistRowPreviews",
    "name": "dropPlaylistRowPreviews",
    "kind": "function",
    "params": "data",
    "exported": true,
    "lines": [
-    23,
-    38
+    28,
+    43
    ],
-   "description": "Takes the preview command off every row of the playlist in `data`, and the row's focus command with it when that was all it held. Returns how many rows lost one.",
+   "description": "Takes the preview command off every row of the playlist in `data`, and the row's focus command with it when that was all it did. Returns how many rows lost one.",
    "calls": [
-    "core/innertube.js#getByPath"
+    "core/innertube.js#getByPath",
+    "features/playlist-previews.js#onlyLogs"
    ],
    "calledBy": [
     "features/adblock/parse-hook.js#filterResponse"
@@ -16427,8 +17065,8 @@
    "params": "next",
    "exported": false,
    "lines": [
-    34,
-    38
+    64,
+    68
    ],
    "description": "Restore the elements that are no longer above the current preview.",
    "calledBy": [
@@ -16443,8 +17081,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    41,
-    48
+    71,
+    80
    ],
    "description": "Stop sampling when playback stops, the element is removed, or the page changes.",
    "calls": [
@@ -16457,14 +17095,34 @@
    ]
   },
   {
+   "id": "features/preview-cover.js#isPreviewPlaying",
+   "name": "isPreviewPlaying",
+   "kind": "arrow",
+   "params": "",
+   "exported": false,
+   "lines": [
+    83,
+    89
+   ],
+   "description": "Whether the followed video still plays as a preview.",
+   "calls": [
+    "core/page-state.js#isShortsPage",
+    "core/page-state.js#isWatchPage"
+   ],
+   "calledBy": [
+    "features/preview-cover.js#recheck",
+    "features/preview-cover.js#refresh"
+   ]
+  },
+  {
    "id": "features/preview-cover.js#paints",
    "name": "paints",
    "kind": "function",
    "params": "el",
    "exported": false,
    "lines": [
-    51,
-    59
+    92,
+    100
    ],
    "description": "Can this element's own paint cover a hardware video plane?",
    "browser": [
@@ -16481,11 +17139,45 @@
    "params": "x, y",
    "exported": false,
    "lines": [
-    62,
-    71
+    103,
+    112
    ],
    "description": "Hit-test decoration too, without changing the pointer target of any user event.",
    "calledBy": [
+    "features/preview-cover.js#refresh"
+   ]
+  },
+  {
+   "id": "features/preview-cover.js#coversMost",
+   "name": "coversMost",
+   "kind": "function",
+   "params": "el, rect",
+   "exported": false,
+   "lines": [
+    115,
+    120
+   ],
+   "description": "Whether an element covers at least MIN_COVER of the box `rect`.",
+   "browser": [
+    "getBoundingClientRect"
+   ],
+   "calledBy": [
+    "features/preview-cover.js#refresh"
+   ]
+  },
+  {
+   "id": "features/preview-cover.js#placeOf",
+   "name": "placeOf",
+   "kind": "arrow",
+   "params": "rect",
+   "exported": false,
+   "lines": [
+    123,
+    123
+   ],
+   "description": "Where a box is, as one string to compare.",
+   "calledBy": [
+    "features/preview-cover.js#recheck",
     "features/preview-cover.js#refresh"
    ]
   },
@@ -16496,20 +17188,25 @@
    "params": "",
    "exported": false,
    "lines": [
-    74,
-    91
+    126,
+    155
    ],
    "description": "Follow tile recycling, clearing only layers in front of the playing video.",
    "calls": [
-    "core/page-state.js#isShortsPage",
-    "core/page-state.js#isWatchPage",
+    "features/preview-cover.js#coversMost",
+    "features/preview-cover.js#isPreviewPlaying",
     "features/preview-cover.js#paints",
+    "features/preview-cover.js#placeOf",
     "features/preview-cover.js#previewStack",
     "features/preview-cover.js#stop",
     "features/preview-cover.js#updateCover"
    ],
+   "selectors": [
+    "APP_ROOT"
+   ],
    "browser": [
-    "getBoundingClientRect"
+    "getBoundingClientRect",
+    "querySelector"
    ],
    "calledBy": [
     "features/preview-cover.js#follow",
@@ -16523,8 +17220,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    94,
-    100
+    158,
+    164
    ],
    "description": "Coalesce navigation events into one hit-test after the layout settles.",
    "calls": [
@@ -16535,7 +17232,52 @@
    ],
    "calledBy": [
     "features/preview-cover.js#(top level)",
+    "features/preview-cover.js#onFocusIn",
+    "features/preview-cover.js#recheck"
+   ]
+  },
+  {
+   "id": "features/preview-cover.js#recheck",
+   "name": "recheck",
+   "kind": "function",
+   "params": "",
+   "exported": false,
+   "lines": [
+    167,
+    177
+   ],
+   "description": "The timed re-check: a look-up when anything can have changed since the last one.",
+   "calls": [
+    "features/preview-cover.js#isPreviewPlaying",
+    "features/preview-cover.js#placeOf",
+    "features/preview-cover.js#queueRefresh"
+   ],
+   "browser": [
+    "getBoundingClientRect"
+   ],
+   "calledBy": [
     "features/preview-cover.js#follow"
+   ]
+  },
+  {
+   "id": "features/preview-cover.js#onFocusIn",
+   "name": "onFocusIn",
+   "kind": "function",
+   "params": "",
+   "exported": false,
+   "lines": [
+    180,
+    184
+   ],
+   "description": "The focus moved while a preview plays: a look-up once it stays put (FOCUS_SETTLE_MS).",
+   "calls": [
+    "features/preview-cover.js#queueRefresh"
+   ],
+   "browser": [
+    "setTimeout"
+   ],
+   "calledBy": [
+    "features/preview-cover.js#(top level)"
    ]
   },
   {
@@ -16545,8 +17287,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    106,
-    108
+    190,
+    192
    ],
    "description": "Whether the fix runs: its switch, or OLED-Care Mode, whose true-black browse page is drawn over every preview on every TV (NicholasBly/youtube-webos#231; foxi69/youtube-webos 2216457).",
    "calls": [
@@ -16570,14 +17312,14 @@
    "params": "video",
    "exported": false,
    "lines": [
-    111,
-    117
+    195,
+    201
    ],
    "description": "Start following an already-playing inline video or the one that just started.",
    "calls": [
     "core/page-state.js#isShortsPage",
     "core/page-state.js#isWatchPage",
-    "features/preview-cover.js#queueRefresh",
+    "features/preview-cover.js#recheck",
     "features/preview-cover.js#refresh",
     "features/preview-cover.js#wanted"
    ],
@@ -16596,8 +17338,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    120,
-    129
+    204,
+    214
    ],
    "description": "Handle changes of page or setting without requiring a new playing event.",
    "calls": [
@@ -17546,20 +18288,36 @@
    ]
   },
   {
+   "id": "features/return-dislike/panel-observer.js#isOnScreen",
+   "name": "isOnScreen",
+   "kind": "arrow",
+   "params": "{ isIntersecting, intersectionRatio }",
+   "exported": false,
+   "lines": [
+    128,
+    129
+   ],
+   "description": "Whether an observer's entry has the panel on screen: webOS 4's (Chrome 53) says only how much.",
+   "calledBy": [
+    "features/return-dislike/panel-observer.js#watchPanelVisibility"
+   ]
+  },
+  {
    "id": "features/return-dislike/panel-observer.js#watchPanelVisibility",
    "name": "watchPanelVisibility",
    "kind": "function",
    "params": "ryd, panelElement",
    "exported": false,
    "lines": [
-    125,
-    146
+    132,
+    153
    ],
    "description": "The panel coming on screen: inject then, and pick up a focus already inside.",
    "calls": [
     "features/return-dislike/injection.js#checkAndInjectDislike",
     "features/return-dislike/navigation.js#updateVisualState",
-    "features/return-dislike/panel-dom.js#closestMenuItem"
+    "features/return-dislike/panel-dom.js#closestMenuItem",
+    "features/return-dislike/panel-observer.js#isOnScreen"
    ],
    "browser": [
     "IntersectionObserver"
@@ -17575,8 +18333,8 @@
    "params": "ryd",
    "exported": false,
    "lines": [
-    149,
-    153
+    156,
+    160
    ],
    "description": "The panel's observers, disconnected when the panel is let go of.",
    "calledBy": [
@@ -17590,8 +18348,8 @@
    "params": "ryd, mutations",
    "exported": false,
    "lines": [
-    160,
-    171
+    167,
+    178
    ],
    "description": "Whether every record is one of the instance's own writes: the factoid going in, or its text being replaced. Those would otherwise schedule an injection pass that finds the factoid in place and does nothing.",
    "calledBy": [
@@ -17605,8 +18363,8 @@
    "params": "ryd, mutations",
    "exported": false,
    "lines": [
-    177,
-    187
+    184,
+    194
    ],
    "description": "The panel's content changed (not by this code): drops the menu cache and re-checks the factoid, debounced.",
    "calls": [
@@ -17765,8 +18523,8 @@
    "params": "video",
    "exported": false,
    "lines": [
-    14,
-    16
+    16,
+    18
    ],
    "description": "Whether YouTube has hidden the <video> (display none, or moved off screen to a negative top).",
    "calledBy": [
@@ -17780,8 +18538,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    29,
-    32
+    31,
+    34
    ],
    "description": "Reads the window size, in px, for the screensaver check.",
    "calledBy": [
@@ -17795,8 +18553,8 @@
    "params": "node",
    "exported": false,
    "lines": [
-    92,
-    93
+    94,
+    95
    ],
    "description": "The <video> itself, or a subtree mounted with it inside.",
    "browser": [
@@ -17813,8 +18571,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    101,
-    105
+    103,
+    107
    ],
    "description": "WATCH, SHORTS or OTHER, from the page classes.",
    "calls": [
@@ -17832,8 +18590,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    108,
-    111
+    110,
+    113
    ],
    "description": "Stops following the bound <video>.",
    "calledBy": [
@@ -17847,8 +18605,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    114,
-    132
+    116,
+    134
    ],
    "description": "The watch page's <video>, waited for when it has not mounted yet; null when it never does.",
    "calls": [
@@ -17873,8 +18631,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    135,
-    148
+    137,
+    150
    ],
    "description": "Follows the style of the watch page's <video>, once it is there.",
    "calls": [
@@ -17891,8 +18649,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    151,
-    169
+    153,
+    171
    ],
    "description": "The page changed (or the <video> was remounted): the keep-alive and the video binding follow.",
    "calls": [
@@ -17928,6 +18686,92 @@
    ],
    "calledBy": [
     "features/screensaver-fix/index.js#updateState"
+   ]
+  },
+  {
+   "id": "features/screensaver-fix/tv-power.js#callPowerService",
+   "name": "callPowerService",
+   "kind": "function",
+   "params": "method, params, onAnswer",
+   "exported": false,
+   "lines": [
+    20,
+    34
+   ],
+   "description": "Calls a method of the TV's power service; `onAnswer` gets each of its answers, parsed.",
+   "calledBy": [
+    "features/screensaver-fix/tv-power.js#onPowerAnswer",
+    "features/screensaver-fix/tv-power.js#register"
+   ]
+  },
+  {
+   "id": "features/screensaver-fix/tv-power.js#callPowerService.bridge.onservicecallback",
+   "name": "callPowerService.bridge.onservicecallback",
+   "kind": "assigned",
+   "params": "text",
+   "exported": false,
+   "lines": [
+    23,
+    31
+   ],
+   "description": "One answer of the service, as JSON text."
+  },
+  {
+   "id": "features/screensaver-fix/tv-power.js#isVideoPlaying",
+   "name": "isVideoPlaying",
+   "kind": "function",
+   "params": "",
+   "exported": false,
+   "lines": [
+    37,
+    41
+   ],
+   "description": "Whether a video plays on its own page: a preview on Home does not keep the TV awake.",
+   "calls": [
+    "core/dom.js#getVideo",
+    "core/page-state.js#isShortsPage",
+    "core/page-state.js#isWatchPage"
+   ],
+   "calledBy": [
+    "features/screensaver-fix/tv-power.js#onPowerAnswer"
+   ]
+  },
+  {
+   "id": "features/screensaver-fix/tv-power.js#onPowerAnswer",
+   "name": "onPowerAnswer",
+   "kind": "function",
+   "params": "{ timestamp }",
+   "exported": false,
+   "lines": [
+    47,
+    56
+   ],
+   "description": "An answer of the subscription: the first only confirms it (or refuses), one with a timestamp announces a screensaver and is answered under it.",
+   "calls": [
+    "features/screensaver-fix/tv-power.js#callPowerService",
+    "features/screensaver-fix/tv-power.js#isVideoPlaying"
+   ],
+   "calledBy": [
+    "features/screensaver-fix/tv-power.js#register"
+   ]
+  },
+  {
+   "id": "features/screensaver-fix/tv-power.js#register",
+   "name": "register",
+   "kind": "function",
+   "params": "",
+   "exported": false,
+   "lines": [
+    59,
+    67
+   ],
+   "description": "Registers the app with the power service, once, for the life of the page.",
+   "calls": [
+    "features/screensaver-fix/tv-power.js#callPowerService",
+    "features/screensaver-fix/tv-power.js#onPowerAnswer"
+   ],
+   "calledBy": [
+    "features/screensaver-fix/tv-power.js#(top level)"
    ]
   },
   {
@@ -18433,8 +19277,8 @@
    "params": "sb",
    "exported": true,
    "lines": [
-    13,
-    22
+    14,
+    23
    ],
    "description": "Seeks to the video's highlight unless Highlight is set to Disable; false when there is no highlight (or no <video>).",
    "calls": [
@@ -18453,18 +19297,37 @@
    ]
   },
   {
+   "id": "features/sponsorblock/blue-key.js#outermost",
+   "name": "outermost",
+   "kind": "function",
+   "params": "sb, seg",
+   "exported": false,
+   "lines": [
+    29,
+    33
+   ],
+   "description": "The segment to go back to for `seg`: itself, or the auto-skip one its start lies in. The two went in one jump, and from inside the longer one that jump would be made again at once.",
+   "calls": [
+    "features/sponsorblock/segments.js#findSegmentAtTime"
+   ],
+   "calledBy": [
+    "features/sponsorblock/blue-key.js#skipToPreviousSegment"
+   ]
+  },
+  {
    "id": "features/sponsorblock/blue-key.js#skipToPreviousSegment",
    "name": "skipToPreviousSegment",
    "kind": "function",
    "params": "sb",
    "exported": true,
    "lines": [
-    25,
-    44
+    36,
+    56
    ],
    "description": "Seeks to the start of the previous segment and leaves it alone; false when there is none.",
    "calls": [
     "core/text.js#capitalize",
+    "features/sponsorblock/blue-key.js#outermost",
     "ui/toast/index.js#showNotification"
    ]
   },
@@ -18475,8 +19338,8 @@
    "params": "sb",
    "exported": true,
    "lines": [
-    47,
-    62
+    59,
+    74
    ],
    "description": "The blue key: skips the offered manual segment, else jumps to the highlight; false when neither applies.",
    "calls": [
@@ -18633,8 +19496,8 @@
    "params": "category, fallback",
    "exported": true,
    "lines": [
-    95,
-    100
+    96,
+    101
    ],
    "description": "The colour a category is drawn in: the user's setting when it is a hex colour (it lands in CSS, so nothing else is accepted), else the category's default, else `fallback` for a category the table does not know.",
    "calls": [
@@ -19136,7 +19999,7 @@
    "exported": false,
    "lines": [
     189,
-    215
+    216
    ],
    "description": "Build the rules for the current state. Empty string means \"show nothing\".",
    "calls": [
@@ -19165,8 +20028,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    219,
-    222
+    220,
+    223
    ],
    "description": "No <style> element until there is something to write.",
    "calledBy": [
@@ -19180,8 +20043,8 @@
    "params": "css",
    "exported": false,
    "lines": [
-    228,
-    244
+    229,
+    245
    ],
    "description": "Puts `css` in the labels' <style> element (creating it when needed); unchanged CSS is not written again.",
    "calledBy": [
@@ -19196,8 +20059,8 @@
    "params": "segments, duration",
    "exported": false,
    "lines": [
-    247,
-    249
+    248,
+    250
    ],
    "description": "Recomputes both readouts (the handler's updateLabels says when).",
    "calls": [
@@ -19212,8 +20075,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    252,
-    254
+    253,
+    255
    ],
    "description": "Removes every label.",
    "calls": [
@@ -19620,6 +20483,7 @@
    ],
    "description": "Index of the segment `time` is in, or -1. Segments overlap (a self-promo inside a sponsor, say), so this is a scan rather than a binary search, and when several contain the time a manual one wins over an auto-skip one, which wins over a muted one: a skip must stop at a manual segment, and a skip takes a muted part with it.",
    "calledBy": [
+    "features/sponsorblock/blue-key.js#outermost",
     "features/sponsorblock/skipping.js#aimAt",
     "features/sponsorblock/skipping.js#findCurrentSegment"
    ]
@@ -19987,7 +20851,7 @@
    "exported": false,
    "lines": [
     226,
-    252
+    258
    ],
    "description": "Where the skip lands: past this segment and the auto-skip segments that follow it closely, but never past the start of a manual one ahead of the playhead. A manual segment already behind the playhead has had its turn, and a muted segment is skipped over like any other part of the video.",
    "calledBy": [
@@ -20001,8 +20865,8 @@
    "params": "sb, segmentIdx, currentTime, { jumpTarget, categories, indices }",
    "exported": false,
    "lines": [
-    255,
-    282
+    261,
+    288
    ],
    "description": "Performs the skip, then aims at whatever follows the landing point.",
    "calls": [
@@ -20023,8 +20887,8 @@
    "params": "sb, segmentIdx, currentTime",
    "exported": true,
    "lines": [
-    289,
-    292
+    295,
+    298
    ],
    "description": "The auto-skip segment at `segmentIdx`, with the ones close behind it, in one jump; unless shouldSkip leaves it alone. The timeupdate path and the chain at the start (chain.js) both come here.",
    "calls": [
@@ -20044,8 +20908,8 @@
    "params": "sb",
    "exported": true,
    "lines": [
-    298,
-    338
+    304,
+    344
    ],
    "description": "The skip decision at the playhead: leaves a muted segment, polls faster before the next segment, and inside one auto-skips, mutes, or offers the manual skip according to its category's mode.",
    "calls": [
@@ -20744,8 +21608,8 @@
    "params": "url",
    "exported": false,
    "lines": [
-    20,
-    52
+    21,
+    54
    ],
    "description": "Whether the URL exists, by a HEAD request: true, false, UNKNOWN, or null when the answer carried no readable Content-Length (a cross-origin answer on Chromium 38 and 53), in which case the caller loads the image instead. A grey placeholder answered 200 with a tiny body counts as missing too.",
    "browser": [
@@ -20759,10 +21623,10 @@
    "params": "",
    "exported": false,
    "lines": [
-    36,
-    40
+    37,
+    42
    ],
-   "description": "A 2xx answer: whether the file is bigger than YouTube's grey placeholder (null when the size is not given); anything else is missing."
+   "description": "A 2xx answer: whether the file is bigger than YouTube's grey placeholder (null when the size is not given); a 404: missing; anything else is no answer."
   },
   {
    "id": "features/thumbnail-quality/probe-transport.js#headExists.xhr.onerror",
@@ -20771,8 +21635,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    42,
-    42
+    44,
+    44
    ],
    "description": "A network error: unknown."
   },
@@ -20783,8 +21647,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    45,
-    45
+    47,
+    47
    ],
    "description": "A timeout: unknown."
   },
@@ -20795,8 +21659,8 @@
    "params": "url",
    "exported": false,
    "lines": [
-    67,
-    97
+    69,
+    99
    ],
    "description": "Whether the URL exists, by loading the image.\n\nUsed for tiles the app has already rendered. In the modes that draw unproven rungs the tile shows this very URL, so the load comes out of the browser's cache, whatever made the tile grey included (a missing rung loads as the grey placeholder, caught on its width below); in the mode that waits for proof the tile shows the floor, and the image loaded here is the one the promotion then draws, so the download is not wasted. It also needs no CORS at all, and a CSS background-image load never passes through fetch or XMLHttpRequest, so the <img> is the only place this signal exists. An `error` is a load that never got an answer, not a miss.",
    "calls": [
@@ -20817,8 +21681,8 @@
    "params": "ok",
    "exported": false,
    "lines": [
-    80,
-    87
+    82,
+    89
    ],
    "description": "Settles the probe once, with its timer and the image's handlers cleared.",
    "calledBy": [
@@ -20834,8 +21698,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    90,
-    90
+    92,
+    92
    ],
    "description": "A missing derivative can also come back 200 with a grey placeholder, which loads fine and has to be caught on its dimensions instead.",
    "calls": [
@@ -20849,8 +21713,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    93,
-    93
+    95,
+    95
    ],
    "description": "The image failed to load: unknown (a 404 and a network error look the same to an <img>).",
    "calls": [
@@ -20864,8 +21728,8 @@
    "params": "videoId, onScreen",
    "exported": true,
    "lines": [
-    105,
-    113
+    107,
+    115
    ],
    "description": "The mode's best rung if it exists, else the guaranteed floor. On screen the image is asked (imageExists: cached in Fast mode, the promotion's own load otherwise); off screen a HEAD, because an <img> there would pull down a full image nobody is looking at.",
    "calls": [
@@ -22331,10 +23195,10 @@
    "params": "targetName",
    "exported": false,
    "lines": [
-    63,
-    73
+    66,
+    75
    ],
-   "description": "Whether window._yttv[targetName] is the object that owns resolveCommand.",
+   "description": "Whether window._yttv[targetName] is the object that owns resolveCommand. An entry that cannot be read (a getter that throws) is not, and one whose instance is still null is not yet.",
    "calledBy": [
     "hooks/resolve-command.ts#ResolveCommandRegistry.constructor",
     "hooks/resolve-command.ts#ResolveCommandRegistry.findHookTarget"
@@ -22347,8 +23211,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    79,
-    89
+    81,
+    91
    ],
    "description": "The key under window._yttv that owns resolveCommand (it is minified and changes between YouTube versions), or null.",
    "calls": [
@@ -22366,8 +23230,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    97,
-    128
+    99,
+    130
    ],
    "description": "That key, waiting for YouTube to create it: polled with a doubling delay until POLL_TIMEOUT_MS.",
    "calls": [
@@ -22388,8 +23252,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    110,
-    124
+    112,
+    126
    ],
    "description": "One look for the key; schedules the next with a doubled delay, or rejects past the deadline.",
    "calls": [
@@ -22409,8 +23273,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    134,
-    150
+    136,
+    152
    ],
    "description": "The registry, once YouTube's resolveCommand exists; concurrent callers share one wait, and a timed-out wait is retried by the next call.",
    "calls": [
@@ -22418,8 +23282,21 @@
     "hooks/resolve-command.ts#ResolveCommandRegistry.getHookTarget"
    ],
    "calledBy": [
+    "features/adblock/early-browse.js#filterEarlyBrowse",
     "features/lang-settings-fix.ts#(top level)"
    ]
+  },
+  {
+   "id": "hooks/resolve-command.ts#ResolveCommandRegistry.dispatch",
+   "name": "ResolveCommandRegistry.dispatch",
+   "kind": "method",
+   "params": "command",
+   "exported": false,
+   "lines": [
+    155,
+    157
+   ],
+   "description": "Has YouTube run `command`, past the hooks (features/adblock/early-browse.js)."
   },
   {
    "id": "hooks/resolve-command.ts#ResolveCommandRegistry.setHook",
@@ -22428,8 +23305,8 @@
    "params": "command, fn",
    "exported": false,
    "lines": [
-    153,
-    155
+    160,
+    162
    ],
    "description": "Adds the hook for `command`; each command is hooked once (lang-settings-fix.ts)."
   },
@@ -24105,9 +24982,9 @@
    "exported": true,
    "lines": [
     209,
-    260
+    261
    ],
-   "description": "The UI Tweaks page: shelf opacity, previews (and Fix Black Tile Previews on webOS 22 and newer), titles, rows ahead, Liquid Glass, the theme, the emoji fix on webOS 3/4, and playback speed where the TV can (webOS 23 and newer).",
+   "description": "The UI Tweaks page: shelf opacity, previews (and Fix Black Tile Previews on webOS 22 and newer), titles and the boxes behind them, rows ahead, Liquid Glass, the theme, the emoji fix on webOS 3/4, and playback speed where the TV can (webOS 23 and newer).",
    "calls": [
     "core/webos.js#getWebOSVersion",
     "ui/dom.js#createElement",
@@ -24125,6 +25002,7 @@
      "clearPreviewCover",
      "fixMultilineTitles",
      "fixSearchFont",
+     "removeLowMemoryStyle",
      "enableRowsAhead",
      "removeBlackBorders",
      "enableLegacyEmojiFix",
@@ -24637,7 +25515,8 @@
     "getComputedStyle"
    ],
    "calledBy": [
-    "ui/shortcuts/playback.js#hideControlsAfterPause"
+    "ui/shortcuts/playback.js#hideControlsAfterPause",
+    "ui/shortcuts/seek.js#doSkipChapter"
    ]
   },
   {
@@ -24745,14 +25624,71 @@
    ]
   },
   {
+   "id": "ui/shortcuts/panels.js#findActionButton",
+   "name": "findActionButton",
+   "kind": "function",
+   "params": "matches",
+   "exported": false,
+   "lines": [
+    20,
+    27
+   ],
+   "description": "The button under the player whose renderer data `matches`, or null: found by what it does, not by its label or classes, which change with YouTube's language and builds (in Hungarian on webOS 25 no selector matched one). From foxi69's fork.",
+   "selectors": [
+    "PLAYER_ACTION_BUTTONS",
+    "BUTTON_SHELLS"
+   ],
+   "browser": [
+    "querySelectorAll",
+    "querySelector"
+   ],
+   "calledBy": [
+    "ui/shortcuts/panels.js#findDescriptionButton",
+    "ui/shortcuts/panels.js#saveToPlaylist",
+    "ui/shortcuts/panels.js#toggleComments"
+   ]
+  },
+  {
+   "id": "ui/shortcuts/panels.js#iconOf",
+   "name": "iconOf",
+   "kind": "arrow",
+   "params": "data",
+   "exported": false,
+   "lines": [
+    30,
+    30
+   ],
+   "description": "The name of a button's icon ('COMMENT', 'BOOKMARK_BORDER'), '' without one.",
+   "calledBy": [
+    "ui/shortcuts/panels.js#saveToPlaylist",
+    "ui/shortcuts/panels.js#toggleComments"
+   ]
+  },
+  {
+   "id": "ui/shortcuts/panels.js#panelOf",
+   "name": "panelOf",
+   "kind": "arrow",
+   "params": "data",
+   "exported": false,
+   "lines": [
+    33,
+    33
+   ],
+   "description": "The id of the side panel a button opens.",
+   "calledBy": [
+    "ui/shortcuts/panels.js#findDescriptionButton",
+    "ui/shortcuts/panels.js#toggleComments"
+   ]
+  },
+  {
    "id": "ui/shortcuts/panels.js#firstMatch",
    "name": "firstMatch",
    "kind": "function",
    "params": "selectors",
    "exported": false,
    "lines": [
-    16,
-    22
+    36,
+    42
    ],
    "description": "The first element a candidate selector finds, in the order given (a key press, a few lookups).",
    "browser": [
@@ -24770,8 +25706,8 @@
    "params": "button",
    "exported": false,
    "lines": [
-    25,
-    28
+    45,
+    48
    ],
    "description": "Whether a toggle button shows as on (aria-pressed or aria-selected).",
    "calledBy": [
@@ -24785,8 +25721,8 @@
    "params": "{ button, name, isOpen = isEngagementPanelVisible, onOpened }",
    "exported": false,
    "lines": [
-    35,
-    45
+    55,
+    65
    ],
    "description": "Toggles a panel: Back when `isOpen()` says it is up (or its button reads pressed), else a click on `button` with `onOpened` afterwards; a toast when there is no button to click.",
    "calls": [
@@ -24808,14 +25744,17 @@
    "params": "",
    "exported": true,
    "lines": [
-    51,
-    69
+    71,
+    92
    ],
    "description": "Opens or closes the comments, or the live chat on a live stream; says so when neither is available.",
    "calls": [
     "ui/shortcuts/helpers.js#announcePressed",
     "ui/shortcuts/helpers.js#triggerInternal",
+    "ui/shortcuts/panels.js#findActionButton",
     "ui/shortcuts/panels.js#firstMatch",
+    "ui/shortcuts/panels.js#iconOf",
+    "ui/shortcuts/panels.js#panelOf",
     "ui/shortcuts/panels.js#togglePanelButton",
     "ui/toast/index.js#showNotification"
    ],
@@ -24835,10 +25774,14 @@
    "params": "",
    "exported": false,
    "lines": [
-    72,
-    81
+    95,
+    106
    ],
-   "description": "The description button, by its label text, else the generic text button.",
+   "description": "The description button: by the panel it opens, by its label text, else the generic text button.",
+   "calls": [
+    "ui/shortcuts/panels.js#findActionButton",
+    "ui/shortcuts/panels.js#panelOf"
+   ],
    "selectors": [
     "DESCRIPTION_LABEL",
     "BUTTON_CONTAINER",
@@ -24859,8 +25802,8 @@
    "params": "",
    "exported": true,
    "lines": [
-    87,
-    102
+    112,
+    127
    ],
    "description": "Opens or closes the description panel; once it is open, the dislike counter is asked to look for it.",
    "calls": [
@@ -24879,12 +25822,14 @@
    "params": "",
    "exported": true,
    "lines": [
-    105,
-    114
+    130,
+    141
    ],
    "description": "Opens or closes the Save (Watch Later, playlists) dialog.",
    "calls": [
+    "ui/shortcuts/panels.js#findActionButton",
     "ui/shortcuts/panels.js#firstMatch",
+    "ui/shortcuts/panels.js#iconOf",
     "ui/shortcuts/panels.js#togglePanelButton"
    ],
    "selectors": [
@@ -24897,19 +25842,75 @@
    ]
   },
   {
+   "id": "ui/shortcuts/playback.js#isTrack",
+   "name": "isTrack",
+   "kind": "arrow",
+   "params": "track",
+   "exported": false,
+   "lines": [
+    13,
+    13
+   ],
+   "description": "Whether a track the player gives is one that is on (its own objects name the id vss_id).",
+   "calledBy": [
+    "ui/shortcuts/playback.js#pickTrack",
+    "ui/shortcuts/playback.js#toggleSubtitles",
+    "ui/shortcuts/playback.js#turnOnSubtitles"
+   ]
+  },
+  {
+   "id": "ui/shortcuts/playback.js#pickTrack",
+   "name": "pickTrack",
+   "kind": "function",
+   "params": "tracks",
+   "exported": false,
+   "lines": [
+    20,
+    30
+   ],
+   "description": "The track to turn on when the player cannot choose: in the TV's language, one somebody wrote before a generated one, else the first. The list is in alphabetical order, so the first alone is Afrikaans on a video with many translations.",
+   "calls": [
+    "ui/shortcuts/playback.js#isTrack"
+   ],
+   "calledBy": [
+    "ui/shortcuts/playback.js#turnOnSubtitles"
+   ]
+  },
+  {
+   "id": "ui/shortcuts/playback.js#turnOnSubtitles",
+   "name": "turnOnSubtitles",
+   "kind": "function",
+   "params": "player",
+   "exported": false,
+   "lines": [
+    36,
+    53
+   ],
+   "description": "Turns captions on and returns the track, or undefined when there is none: the player's own choice first, which is what its captions button does (the viewer's last language, else the video's).",
+   "calls": [
+    "ui/shortcuts/playback.js#isTrack",
+    "ui/shortcuts/playback.js#pickTrack"
+   ],
+   "calledBy": [
+    "ui/shortcuts/playback.js#toggleSubtitles"
+   ]
+  },
+  {
    "id": "ui/shortcuts/playback.js#toggleSubtitles",
    "name": "toggleSubtitles",
    "kind": "function",
    "params": "player",
    "exported": true,
    "lines": [
-    16,
-    60
+    59,
+    96
    ],
-   "description": "Turns the captions on (the first track) or off through the player's API, or by pressing the captions button when the API has no answer; a toast says the result.",
+   "description": "Turns the captions on or off through the player's API, or by pressing the captions button when the API has no answer; a toast says the result.",
    "calls": [
     "ui/shortcuts/helpers.js#announcePressed",
     "ui/shortcuts/helpers.js#triggerInternal",
+    "ui/shortcuts/playback.js#isTrack",
+    "ui/shortcuts/playback.js#turnOnSubtitles",
     "ui/toast/index.js#showNotification"
    ],
    "selectors": [
@@ -24930,8 +25931,8 @@
    "params": "msg",
    "exported": false,
    "lines": [
-    63,
-    65
+    99,
+    101
    ],
    "description": "The play/pause toast, one at a time: a live one takes the new text.",
    "calls": [
@@ -24948,8 +25949,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    68,
-    71
+    104,
+    107
    ],
    "description": "Whether YouTube's controls bar holds the focus.",
    "selectors": [
@@ -24970,8 +25971,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    79,
-    88
+    115,
+    124
    ],
    "description": "A pause brings the controls bar up. Unless it was up already, it is kept hidden for 750 ms with the shadows and the clock (ui/hide-controls.js) and, on the watch page with no side panel open, dismissed with a Back once it has taken the focus.",
    "calls": [
@@ -24995,8 +25996,8 @@
    "params": "video",
    "exported": true,
    "lines": [
-    91,
-    100
+    127,
+    136
    ],
    "description": "Plays or pauses `video`, with a toast; after a pause the player controls are hidden again.",
    "calls": [
@@ -25084,14 +26085,30 @@
    ]
   },
   {
+   "id": "ui/shortcuts/seek.js#playing",
+   "name": "playing",
+   "kind": "arrow",
+   "params": "video",
+   "exported": false,
+   "lines": [
+    13,
+    13
+   ],
+   "description": "Which video is playing: YouTube plays the next one in the same <video>, so its address and its source together say so.",
+   "calledBy": [
+    "ui/shortcuts/seek.js#doSkipChapter",
+    "ui/shortcuts/seek.js#performBurstSeek"
+   ]
+  },
+  {
    "id": "ui/shortcuts/seek.js#getChapterEls",
    "name": "getChapterEls",
    "kind": "function",
    "params": "",
    "exported": false,
    "lines": [
-    27,
-    37
+    32,
+    42
    ],
    "description": "The chapter markers on the progress bar, empty until the player UI has drawn them; the track's other children (the playhead, the buffer) are left out.",
    "selectors": [
@@ -25112,8 +26129,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    40,
-    40
+    45,
+    45
    ],
    "description": "The player UI was forced open for the markers; close it again once the seek is in.",
    "calls": [
@@ -25133,8 +26150,8 @@
    "params": "direction",
    "exported": true,
    "lines": [
-    48,
-    56
+    53,
+    61
    ],
    "description": "Skips to the next or previous chapter; one skip at a time, never on Shorts.",
    "calls": [
@@ -25152,8 +26169,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    66,
-    77
+    71,
+    82
    ],
    "description": "The chapters' starts in seconds, as the bar renderer's own data has them (`chapters[].start`), or an empty list when it has none. The widths of the markers are whole pixels (seconds off on a short video), and on a long video the bar draws only some chapters: 50 of 71 on a 4.7-hour one, read on a TV, which put a skip minutes off (NicholasBly/youtube-webos#225, point 3; fixed so in foxi69/youtube-webos 675ffad, four skips in a row exact on the TV).",
    "selectors": [
@@ -25173,8 +26190,8 @@
    "params": "chapterEls, duration",
    "exported": false,
    "lines": [
-    80,
-    97
+    85,
+    102
    ],
    "description": "The chapters' starts in seconds worked out from the markers' widths; empty when none has a width.",
    "calledBy": [
@@ -25188,8 +26205,8 @@
    "params": "starts, currentTime, direction",
    "exported": false,
    "lines": [
-    104,
-    122
+    109,
+    127
    ],
    "description": "Where the skip lands, or -1: forward, the first chapter starting more than a second past the playhead; back, the start of the current chapter, or of the one before it within the first three seconds of the current one.",
    "calledBy": [
@@ -25203,16 +26220,18 @@
    "params": "direction",
    "exported": false,
    "lines": [
-    128,
-    170
+    135,
+    182
    ],
-   "description": "Reads the chapters from the progress bar (showing the player UI first when they are not rendered), then seeks to the next or previous one.",
+   "description": "Reads the chapters from the progress bar (showing the player UI first when they are not rendered), then seeks to the next or previous one. The UI is shown with an OK, which reaches the player only while nothing else has the focus: not with the comments or the description open, nor on the end screen.",
    "calls": [
     "core/dom.js#getVideo",
     "core/remote.js#sendKey",
+    "ui/shortcuts/helpers.js#isEngagementPanelVisible",
     "ui/shortcuts/seek.js#dismissForcedUI",
     "ui/shortcuts/seek.js#getChapterEls",
     "ui/shortcuts/seek.js#pickChapterTarget",
+    "ui/shortcuts/seek.js#playing",
     "ui/shortcuts/seek.js#readDataStarts",
     "ui/shortcuts/seek.js#readWidthStarts",
     "ui/toast/index.js#showNotification"
@@ -25231,11 +26250,12 @@
    "params": "seconds, video",
    "exported": true,
    "lines": [
-    180,
-    205
+    193,
+    222
    ],
-   "description": "One press of a burst: the toast shows the running total at once, the video is moved by the pending part once the presses pause for 200 ms (a seek per press froze the UI), and a change of direction starts the toast's total over; the part not applied yet still counts. The reset 1.2 s later ends only the toast's total: the part not applied yet is the seek timer's, and a stalled event loop may run the two in either order.",
+   "description": "One press of a burst: the toast shows the running total at once, the video is moved by the pending part once the presses pause for 200 ms (a seek per press froze the UI), and a change of direction starts the toast's total over; the part not applied yet still counts, unless another video plays by now. The reset 1.2 s later ends only the toast's total: the part not applied yet is the seek timer's, and a stalled event loop may run the two in either order.",
    "calls": [
+    "ui/shortcuts/seek.js#playing",
     "ui/toast/index.js#showNotification"
    ],
    "browser": [
@@ -26435,7 +27455,7 @@
    "exported": true,
    "lines": [
     632,
-    650
+    652
    ],
    "description": "",
    "calls": [
@@ -26452,8 +27472,8 @@
    "params": "title",
    "exported": true,
    "lines": [
-    652,
-    669
+    654,
+    671
    ],
    "description": "",
    "calledBy": [
@@ -26467,8 +27487,8 @@
    "params": "list, word",
    "exported": false,
    "lines": [
-    671,
-    673
+    673,
+    675
    ],
    "description": "",
    "calledBy": [
@@ -26486,8 +27506,8 @@
    "params": "list, word",
    "exported": false,
    "lines": [
-    675,
-    685
+    677,
+    687
    ],
    "description": "",
    "calledBy": [
@@ -26502,7 +27522,7 @@
    "exported": false,
    "lines": [
     6,
-    102
+    105
    ],
    "description": "",
    "calls": [
@@ -26563,7 +27583,7 @@
    "exported": false,
    "lines": [
     85,
-    96
+    99
    ],
    "description": "",
    "calls": [
@@ -26581,8 +27601,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    97,
-    101
+    100,
+    104
    ],
    "description": "",
    "calledBy": [
@@ -26597,8 +27617,8 @@
    "params": "el",
    "exported": false,
    "lines": [
-    104,
-    112
+    107,
+    115
    ],
    "description": "",
    "calls": [
@@ -26623,8 +27643,8 @@
    "params": "v, muted",
    "exported": false,
    "lines": [
-    114,
-    118
+    117,
+    121
    ],
    "description": ""
   },
@@ -26635,8 +27655,8 @@
    "params": "cfg",
    "exported": false,
    "lines": [
-    120,
-    150
+    123,
+    157
    ],
    "description": "",
    "calls": [
@@ -26653,8 +27673,8 @@
    "params": "c1, c2",
    "exported": false,
    "lines": [
-    152,
-    172
+    159,
+    179
    ],
    "description": "",
    "calledBy": [
@@ -26668,8 +27688,8 @@
    "params": "chunks",
    "exported": false,
    "lines": [
-    174,
-    194
+    181,
+    201
    ],
    "description": "",
    "calls": [
@@ -26684,8 +27704,8 @@
    "params": "ptsUs",
    "exported": false,
    "lines": [
-    196,
-    205
+    203,
+    212
    ],
    "description": "",
    "calledBy": [
@@ -26700,8 +27720,8 @@
    "params": "a, b",
    "exported": false,
    "lines": [
-    207,
-    252
+    214,
+    259
    ],
    "description": "",
    "calls": [
@@ -26715,8 +27735,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    254,
-    266
+    261,
+    273
    ],
    "description": "",
    "calls": [
@@ -26730,8 +27750,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    268,
-    285
+    275,
+    292
    ],
    "description": "",
    "calls": [
@@ -26749,8 +27769,8 @@
    "params": "e",
    "exported": false,
    "lines": [
-    287,
-    293
+    294,
+    300
    ],
    "description": "",
    "calledBy": [
@@ -26765,8 +27785,8 @@
    "params": "data",
    "exported": false,
    "lines": [
-    295,
-    313
+    302,
+    327
    ],
    "description": "",
    "calledBy": [
@@ -26780,8 +27800,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    315,
-    339
+    329,
+    353
    ],
    "description": "",
    "calls": [
@@ -26800,8 +27820,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    341,
-    351
+    355,
+    365
    ],
    "description": "",
    "calledBy": [
@@ -26821,8 +27841,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    353,
-    518
+    367,
+    532
    ],
    "description": "",
    "calls": [
@@ -26843,8 +27863,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    511,
-    511
+    525,
+    525
    ],
    "description": ""
   },
@@ -26855,8 +27875,8 @@
    "params": "beforeT",
    "exported": false,
    "lines": [
-    520,
-    533
+    534,
+    547
    ],
    "description": "",
    "calledBy": [
@@ -26870,8 +27890,8 @@
    "params": "drift",
    "exported": false,
    "lines": [
-    535,
-    552
+    549,
+    566
    ],
    "description": "",
    "calledBy": [
@@ -26885,8 +27905,8 @@
    "params": "startT, duration",
    "exported": false,
    "lines": [
-    554,
-    592
+    568,
+    606
    ],
    "description": "",
    "calledBy": [
@@ -26901,7 +27921,7 @@
    "exported": true,
    "lines": [
     4,
-    60
+    61
    ],
    "description": "",
    "calledBy": [
@@ -26919,8 +27939,8 @@
    "params": "u8",
    "exported": true,
    "lines": [
-    62,
-    69
+    63,
+    70
    ],
    "description": "",
    "calls": [
@@ -26938,8 +27958,8 @@
    "params": "u8, start, end, target",
    "exported": false,
    "lines": [
-    71,
-    87
+    72,
+    88
    ],
    "description": "",
    "calls": [
@@ -26958,8 +27978,8 @@
    "params": "u8",
    "exported": true,
    "lines": [
-    89,
-    102
+    90,
+    103
    ],
    "description": "",
    "calls": [
@@ -26977,8 +27997,8 @@
    "params": "u8, speed",
    "exported": true,
    "lines": [
-    104,
-    118
+    105,
+    119
    ],
    "description": "",
    "calls": [
@@ -26995,8 +28015,8 @@
    "params": "view, start, end",
    "exported": false,
    "lines": [
-    120,
-    132
+    121,
+    133
    ],
    "description": "",
    "calledBy": [
@@ -27010,8 +28030,8 @@
    "params": "d",
    "exported": false,
    "lines": [
-    134,
-    148
+    135,
+    149
    ],
    "description": "",
    "calledBy": [
@@ -27025,8 +28045,8 @@
    "params": "u8",
    "exported": true,
    "lines": [
-    150,
-    165
+    151,
+    166
    ],
    "description": "",
    "calls": [
@@ -27044,8 +28064,8 @@
    "params": "u8",
    "exported": true,
    "lines": [
-    167,
-    240
+    168,
+    241
    ],
    "description": "",
    "calls": [
@@ -27065,8 +28085,8 @@
    "params": "u8, { timescale, trex }",
    "exported": true,
    "lines": [
-    242,
-    432
+    243,
+    433
    ],
    "description": "",
    "calls": [
@@ -27083,8 +28103,8 @@
    "params": "u8, start",
    "exported": true,
    "lines": [
-    434,
-    465
+    435,
+    467
    ],
    "description": "",
    "calledBy": [
@@ -27100,8 +28120,8 @@
    "params": "u8, start, end",
    "exported": true,
    "lines": [
-    467,
-    516
+    469,
+    518
    ],
    "description": "",
    "calls": [
@@ -27113,6 +28133,7 @@
     "vendor/playback-speed/containers.js#findTimecodeScale",
     "vendor/playback-speed/containers.js#levelOne",
     "vendor/playback-speed/containers.js#rewriteTimecodeScale",
+    "vendor/playback-speed/containers.js#scaleDefaultDuration",
     "vendor/playback-speed/mse-hook.js#installMseHook.FakeAudioSourceBuffer.appendBuffer"
    ]
   },
@@ -27123,8 +28144,8 @@
    "params": "u8",
    "exported": false,
    "lines": [
-    521,
-    526
+    523,
+    528
    ],
    "description": "",
    "calls": [
@@ -27132,7 +28153,8 @@
    ],
    "calledBy": [
     "vendor/playback-speed/containers.js#classifyWebm",
-    "vendor/playback-speed/containers.js#demuxClusters"
+    "vendor/playback-speed/containers.js#demuxClusters",
+    "vendor/playback-speed/containers.js#scaleDefaultDuration"
    ]
   },
   {
@@ -27142,8 +28164,8 @@
    "params": "u8",
    "exported": true,
    "lines": [
-    528,
-    537
+    530,
+    539
    ],
    "description": "",
    "calls": [
@@ -27161,8 +28183,8 @@
    "params": "u8",
    "exported": true,
    "lines": [
-    539,
-    560
+    541,
+    562
    ],
    "description": "",
    "calls": [
@@ -27180,10 +28202,29 @@
    "params": "val",
    "exported": false,
    "lines": [
-    562,
-    582
+    564,
+    584
    ],
    "description": "",
+   "calledBy": [
+    "vendor/playback-speed/containers.js#rewriteTimecodeScale"
+   ]
+  },
+  {
+   "id": "vendor/playback-speed/containers.js#scaleDefaultDuration",
+   "name": "scaleDefaultDuration",
+   "kind": "function",
+   "params": "data, speed",
+   "exported": false,
+   "lines": [
+    590,
+    615
+   ],
+   "description": "[ytaf] DefaultDuration, how long a frame lasts in ns whatever the TimecodeScale (YouTube's VP9 has it), divided by the speed in place. Left as it was, slowed frames are further apart than it says: gaps in the buffer, where the video stopped at 0.5x and 0.25x. (foxi69's fork.)",
+   "calls": [
+    "vendor/playback-speed/containers.js#levelOne",
+    "vendor/playback-speed/containers.js#parseElements"
+   ],
    "calledBy": [
     "vendor/playback-speed/containers.js#rewriteTimecodeScale"
    ]
@@ -27195,15 +28236,16 @@
    "params": "u8, speed",
    "exported": true,
    "lines": [
-    584,
-    672
+    617,
+    705
    ],
    "description": "",
    "calls": [
     "vendor/playback-speed/containers.js#encodeVint",
     "vendor/playback-speed/containers.js#findTimecodeScale",
     "vendor/playback-speed/containers.js#parseElements",
-    "vendor/playback-speed/containers.js#readVint"
+    "vendor/playback-speed/containers.js#readVint",
+    "vendor/playback-speed/containers.js#scaleDefaultDuration"
    ],
    "calledBy": [
     "vendor/playback-speed/mse-hook.js#installMseHook.patchVideoSourceBuffer.sb.appendBuffer"
@@ -27216,8 +28258,8 @@
    "params": "u8",
    "exported": true,
    "lines": [
-    674,
-    733
+    707,
+    766
    ],
    "description": "",
    "calls": [
@@ -27234,8 +28276,8 @@
    "params": "u8, { timecodeScale, trackNumber }",
    "exported": true,
    "lines": [
-    735,
-    844
+    768,
+    877
    ],
    "description": "",
    "calls": [
@@ -27485,7 +28527,7 @@
    "exported": true,
    "lines": [
     162,
-    776
+    778
    ],
    "description": "",
    "calls": [
@@ -27844,7 +28886,7 @@
    "exported": false,
    "lines": [
     710,
-    722
+    724
    ],
    "description": "",
    "events": {
@@ -27865,8 +28907,8 @@
    "params": "start, end",
    "exported": false,
    "lines": [
-    724,
-    750
+    726,
+    752
    ],
    "description": "",
    "calls": [
@@ -27885,8 +28927,8 @@
    "params": "",
    "exported": false,
    "lines": [
-    752,
-    764
+    754,
+    766
    ],
    "description": "",
    "events": {
@@ -27903,8 +28945,8 @@
    "params": "type",
    "exported": false,
    "lines": [
-    766,
-    773
+    768,
+    775
    ],
    "description": ""
   },
@@ -28530,6 +29572,19 @@
     "ui/styles/html-classes.js#(top level)"
    ]
   },
+  "removeLowMemoryStyle": {
+   "label": "Remove Black Text Boxes",
+   "default": true,
+   "listen": [
+    "features/app-quality-fix.js#(top level)"
+   ],
+   "read": [
+    "features/app-quality-fix.js#sync"
+   ],
+   "other": [
+    "ui/panel/pages.js#buildUITweaksPage"
+   ]
+  },
   "removeBlackBorders": {
    "label": "New Liquid Glass UI",
    "default": false,
@@ -28597,6 +29652,8 @@
    "default": false,
    "other": [
     "dev/perf-mon.js#(top level)",
+    "features/adblock/constants.js#(top level)",
+    "features/adblock/flags.js#recomputeFilterFlags",
     "ui/panel/pages.js#buildMainPage"
    ],
    "listen": [
@@ -28874,6 +29931,7 @@
   },
   "visibilitychange": {
    "listen": [
+    "core/config.js#(top level)",
     "features/thumbnail-quality/index.js#(top level)",
     "features/watch/index.js#Watch.startClock"
    ]
@@ -28940,6 +29998,13 @@
     "core/page-state.js#updatePageState"
    ]
   },
+  "BROWSE_PAGE_CLASS": {
+   "value": "WEB_PAGE_TYPE_BROWSE",
+   "note": "",
+   "usedBy": [
+    "features/adblock/early-browse.js#askAgain.settle"
+   ]
+  },
   "ACCOUNT_SELECTOR": {
    "value": "WEB_PAGE_TYPE_ACCOUNT_SELECTOR",
    "note": "",
@@ -28954,6 +30019,7 @@
    "note": "The app and the player",
    "usedBy": [
     "features/emoji-font/text-nodes.js#scanElement",
+    "features/preview-cover.js#refresh",
     "features/sponsorblock/bar.js#watchProgressBar",
     "ui/shortcuts/page.js#refreshPage"
    ]
@@ -28991,16 +30057,9 @@
     "ui/shortcuts/actions.js#ACTIONS.toggle_subs.run"
    ]
   },
-  "THUMBNAIL_TILE": {
-   "value": "ytlr-thumbnail-details",
-   "note": "",
-   "usedBy": [
-    "features/dearrow/sweep.js#sweepTiles"
-   ]
-  },
   "TILE": {
-   "value": "ytlr-tile-renderer",
-   "note": "A tile of a shelf or grid, and the title text inside one (DeArrow).",
+   "value": "ytlr-tile-renderer, yt-lockup-view-model",
+   "note": "A tile of a shelf or grid, and the title text inside one (DeArrow): the older kind, and the lockup (search results and some rows on webOS 25, 2026-11).",
    "usedBy": [
     "features/dearrow/sweep.js#sweepTiles"
    ]
@@ -29013,7 +30072,7 @@
    ]
   },
   "TILE_TITLE": {
-   "value": "ytlr-tile-metadata-renderer yt-formatted-string",
+   "value": "ytlr-tile-metadata-renderer yt-formatted-string, yt-lockup-metadata-view-model > yt-core-attributed-string",
    "note": "",
    "usedBy": [
     "features/dearrow/sweep.js#sweepTiles"
@@ -29021,8 +30080,9 @@
   },
   "THUMBNAIL_NODES": {
    "value": "ytlr-thumbnail-details, ytlr-surface-page, thumbnail image",
-   "note": "Everything that can carry a thumbnail image; thumbnail-quality rescans these.",
+   "note": "Everything that can carry a thumbnail image (thumbnail-quality rescans these, DeArrow finds a tile's by them): the older tile's, the page behind them, the lockup's.",
    "usedBy": [
+    "features/dearrow/sweep.js#sweepTiles",
     "features/thumbnail-quality/rendered.js#renderedThumbnails"
    ]
   },
@@ -29172,8 +30232,7 @@
    "value": "['frHKed', 'xmQAdc']",
    "note": "",
    "usedBy": [
-    "features/comments-fix.js#(top level)",
-    "features/comments-fix.js#collapses"
+    "features/comments-fix.js#(top level)"
    ]
   },
   "OVERLAY_PANEL": {
@@ -29207,9 +30266,16 @@
     "features/return-dislike/injection.js#findHeaderRow"
    ]
   },
+  "PLAYER_ACTION_BUTTONS": {
+   "value": "ytlr-player-actions-container ytlr-button-renderer",
+   "note": "Buttons under the video.",
+   "usedBy": [
+    "ui/shortcuts/panels.js#findActionButton"
+   ]
+  },
   "BUTTON_CONTAINER": {
    "value": "yt-button-container",
-   "note": "Buttons under the video, candidates in the order they are tried",
+   "note": "",
    "usedBy": [
     "ui/shortcuts/panels.js#findDescriptionButton",
     "ui/shortcuts/panels.js#saveToPlaylist"
@@ -29219,6 +30285,7 @@
    "value": "yt-button-container, ytlr-button",
    "note": "",
    "usedBy": [
+    "ui/shortcuts/panels.js#findActionButton",
     "ui/shortcuts/panels.js#toggleComments"
    ]
   },

@@ -238,6 +238,10 @@ const allEnabled = {
     css()
   );
 
+  // A live stream has no length to take anything from.
+  labels.update([seg('sponsor', 10, 20)], Infinity);
+  eq('a live stream (an endless duration): no bracket', css(), '');
+
   // Nothing skippable: the bracket would just repeat the duration.
   labels.update([seg('sponsor', 10, 40, 'mute')], 2569);
   eq('rule withdrawn', css(), '');

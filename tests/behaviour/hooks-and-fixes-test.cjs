@@ -5,10 +5,12 @@
  * carrying the language fix (PREF cookie plus reload) and passing everything
  * else through, the cast block on webOS 25 (the webOS 22+ bundle only: the
  * legacy one leaves it out; fetch called on another object still works), the
- * legacy fetch polyfill sending a URLSearchParams body urlencoded, and the
- * comments-panel fix deriving its override
- * from YouTube's own stylesheet: at startup, and through its focus backstop
- * once the startup rescan has stopped.
+ * legacy fetch polyfill sending a URLSearchParams body urlencoded, Fix Black
+ * Tile Previews clearing what covers a playing preview and nothing else (and
+ * looking no more often than it has to), and the comments-panel fix deriving its
+ * override from YouTube's own stylesheet, undoing what a rule collapses and only
+ * for the closing panel: at startup, and through its focus backstop once the
+ * startup rescan has stopped.
  *
  * Run: node tests/behaviour/hooks-and-fixes-test.cjs [bundle] [legacy|modern]
  */
@@ -19,11 +21,23 @@ const {
   waitFor,
   rejectsWithTypeError,
   showPanel,
-  panelCheckbox
+  panelCheckbox,
+  press,
+  DIGIT
 } = require('../harness/fixtures.cjs');
 
 const report = createReport();
 const t = report.check;
+
+/** An element's box on the page, as getBoundingClientRect gives it. */
+const box = (left, top, width, height) => ({
+  left,
+  top,
+  width,
+  height,
+  right: left + width,
+  bottom: top + height
+});
 
 // The fetch registry needs the fetch API types, which Chromium 38 (and jsdom)
 // lack: these pages are modern ones with Node's Request standing in.
@@ -333,11 +347,11 @@ function commentsFixPage() {
     let hitTests = 0;
     const { win } = createPage({
       raf: 'timeout',
-      html: `<body class="WEB_PAGE_TYPE_BROWSE">
+      html: `<body class="WEB_PAGE_TYPE_BROWSE"><ytlr-app>
         <video></video>
         <ytlr-thumbnail-details style="background: black; box-shadow: 0 0 0 3px white"></ytlr-thumbnail-details>
         <img>
-      </body>`,
+      </ytlr-app></body>`,
       setup(w) {
         const d = w.document;
         d.elementsFromPoint = () => {
@@ -353,7 +367,7 @@ function commentsFixPage() {
     const d = win.document;
     const video = d.querySelector('video');
     const tile = d.querySelector('ytlr-thumbnail-details');
-    video.getBoundingClientRect = () => ({ left: 10, top: 40, width: 720, height: 405 });
+    video.getBoundingClientRect = tile.getBoundingClientRect = () => box(10, 40, 720, 405);
     Object.defineProperty(video, 'paused', { value: false });
     video.dispatchEvent(new win.Event('playing'));
     t(
@@ -370,43 +384,64 @@ function commentsFixPage() {
     );
     const initialHits = hitTests;
     for (let i = 0; i < 3; i++) tile.dispatchEvent(new win.Event('focusin', { bubbles: true }));
+    // A look-up restyles the whole page twice: not in the frames of a move.
+    await wait(60);
+    t('a move of the focus is not looked up in its own frame', hitTests === initialHits);
     await waitFor(() => hitTests > initialHits);
-    t('a burst of focus events triggers only one hit-test', hitTests === initialHits + 1);
+    await wait(60);
+    t(
+      'a burst of focus events triggers only one hit-test, once the focus stays put',
+      hitTests === initialHits + 1
+    );
 
     tile.dispatchEvent(new win.Event('focusin', { bubbles: true }));
     video.dispatchEvent(new win.Event('pause'));
-    await wait(40);
+    await wait(300);
     t('the thumbnail is restored on pause', !tile.classList.contains('ytaf-preview-cover'));
     t('pausing cancels a queued hit-test', hitTests === initialHits + 1);
   }
 
   // ---- Fix Black Tile Previews: the switch, the panel, a full-screen video ----
   {
-    /** A browse page with a playing-ready video, a black layer over it and the panel's own layer. */
-    const previewPage = (config) => {
+    /**
+     * A browse page with a playing-ready video, a black layer over it, a thumbnail of another row
+     * over its middle, and the app's own layers (the panel, the black screen).
+     */
+    const previewPage = (config, more) => {
       const counts = { hitTests: 0 };
       const page = createPage({
         raf: 'timeout',
         config,
-        html: `<body class="WEB_PAGE_TYPE_BROWSE">
+        html: `<body class="WEB_PAGE_TYPE_BROWSE"><ytlr-app>
           <video></video>
           <ytlr-surface-page style="background: black"></ytlr-surface-page>
-        </body>`,
+          <ytlr-thumbnail-details style="background: red"></ytlr-thumbnail-details>
+        </ytlr-app></body>`,
+        ...more,
         setup(w) {
           const d = w.document;
           d.elementsFromPoint = () => {
             counts.hitTests++;
-            const panel = d.querySelector('.ytaf-ui-container');
-            return [panel, d.querySelector('ytlr-surface-page'), d.querySelector('video')].filter(
-              Boolean
-            );
+            return [
+              '.ytaf-ui-container',
+              '#ytaf-oled-overlay',
+              'ytlr-thumbnail-details',
+              'ytlr-surface-page',
+              'video'
+            ]
+              .map((selector) => d.querySelector(selector))
+              .filter(Boolean);
           };
         }
       });
       const d = page.win.document;
       const video = d.querySelector('video');
-      video.getBoundingClientRect = () => ({ left: 10, top: 40, width: 720, height: 405 });
-      return { win: page.win, d, video, layer: d.querySelector('ytlr-surface-page'), counts };
+      const layer = d.querySelector('ytlr-surface-page');
+      const other = d.querySelector('ytlr-thumbnail-details');
+      video.getBoundingClientRect = () => box(10, 40, 720, 405);
+      layer.getBoundingClientRect = () => box(0, 0, page.win.innerWidth, page.win.innerHeight);
+      other.getBoundingClientRect = () => box(320, 200, 160, 90);
+      return { win: page.win, d, video, layer, other, counts };
     };
     const play = (p) => {
       Object.defineProperty(p.video, 'paused', { value: false, configurable: true });
@@ -426,18 +461,56 @@ function commentsFixPage() {
       );
       // Switched on in the panel while the preview plays: cleared at once.
       await showPanel(off.win);
-      const box = panelCheckbox(off.win, 'Fix Black Tile Previews');
-      t('the switch is on the panel, off', !!box && box.checked === false);
-      box.click();
+      const switchBox = panelCheckbox(off.win, 'Fix Black Tile Previews');
+      t('the switch is on the panel, off', !!switchBox && switchBox.checked === false);
+      switchBox.click();
       await wait(30);
       t('switched on while a preview plays: cleared at once', cleared(off.layer));
       t(
         'the settings panel over the preview is never cleared',
         !cleared(off.d.querySelector('.ytaf-ui-container'))
       );
-      box.click();
+      t(
+        "a thumbnail that covers only a part of the video, another row's, keeps its picture",
+        !cleared(off.other)
+      );
+      switchBox.click();
       await wait(30);
       t('switched off again: the layer gets its look back', !cleared(off.layer));
+
+      // The app's black screen (the OLED shortcut) goes up while a preview plays.
+      const dark = previewPage({ shortcut_key_5: 'oled_toggle' });
+      press(dark.win, DIGIT(5), dark.d.body);
+      const overlay = dark.d.getElementById('ytaf-oled-overlay');
+      if (overlay) {
+        overlay.getBoundingClientRect = dark.layer.getBoundingClientRect;
+        // jsdom gives no background-color for the `background: #000` of oled.css.
+        overlay.style.backgroundColor = '#000';
+      }
+      play(dark);
+      await wait(30);
+      t(
+        "the app's black screen stays black over a playing preview",
+        !!overlay && !cleared(overlay) && cleared(dark.layer)
+      );
+
+      // The re-check for layers YouTube recycles, every 5 s (100 ms here).
+      const still = previewPage({}, { timers: { scale: 50, from: 5000 } });
+      play(still);
+      const once = still.counts.hitTests;
+      await wait(330);
+      t(
+        'a page that holds still is not looked up again and again',
+        once === 1 && still.counts.hitTests === 1,
+        still.counts.hitTests + ' look-ups'
+      );
+      still.layer.className = 'recycled';
+      await waitFor(() => still.counts.hitTests === 2, 1000);
+      t(
+        'a change in it is, at the next re-check',
+        still.counts.hitTests === 2 && cleared(still.layer),
+        still.counts.hitTests + ' look-ups'
+      );
 
       // OLED-Care Mode paints the browse page true black over every preview,
       // on every TV: the fix runs while it is on, whatever its own switch says
@@ -458,12 +531,7 @@ function commentsFixPage() {
 
       // A video as big as the screen is the watch page's, not a preview.
       const full = previewPage({});
-      full.video.getBoundingClientRect = () => ({
-        left: 0,
-        top: 0,
-        width: full.win.innerWidth,
-        height: full.win.innerHeight
-      });
+      full.video.getBoundingClientRect = full.layer.getBoundingClientRect;
       play(full);
       await wait(30);
       t('a full-screen video clears nothing', !cleared(full.layer));
@@ -500,6 +568,10 @@ function commentsFixPage() {
           ytlr-animated-overlay.frHKed .RowList { height: 0px; }
           @media (min-width: 1px) { .frHKed .Panel { display: none; } }
           .frHKed .Keep { color: red; }
+          /* A minified sheet merges rules of the same body, whatever they are for. */
+          .hiddenAnywhere, .frHKed .Merged:not(.a, .b), .frHKedToo .Other { display: none; }
+          .Collapsed:not(.frHKed) { height: 0px; }
+          .frHKed .Em { height: 0em; }
         </style></head><body class="WEB_PAGE_TYPE_WATCH"><ytlr-app></ytlr-app></body></html>`
     });
     await waitFor(() => win.document.getElementById('ytaf-comments-close-fix'));
@@ -511,6 +583,19 @@ function commentsFixPage() {
       css.indexOf('ytlr-animated-overlay.frHKed .RowList {') !== -1 &&
         css.indexOf('.frHKed .Panel {') !== -1,
       css.slice(0, 160)
+    );
+    t(
+      'of a list of selectors only those of the closing panel are',
+      css.indexOf('.frHKed .Merged:not(.a, .b) {') !== -1 &&
+        !/hiddenAnywhere|frHKedToo|Collapsed/.test(css),
+      css
+    );
+    t(
+      'only what a rule collapses is undone: the rest of the element stays as YouTube has it',
+      /\.frHKed \.Panel \{ display: block !important; visibility: hidden !important; \}/.test(
+        css
+      ) && /\.frHKed \.Em \{ height: auto !important; visibility: hidden !important; \}/.test(css),
+      css
     );
     t(
       'the override keeps the element laid out but invisible',
@@ -627,6 +712,10 @@ function commentsFixPage() {
     });
     const mixed = row('wwwwwwwwww3');
     mixed.tileRenderer.onFocusCommand.logFocusCommand = { kept: true };
+    // What else a command carries is for YouTube's logging: alone, it is no command.
+    const logged = row('wwwwwwwwww2');
+    logged.tileRenderer.onFocusCommand.clickTrackingParams = 'CAAQ';
+    logged.tileRenderer.onFocusCommand.commandMetadata = { interactionLoggingCommandMetadata: {} };
     const list = (rows) => ({ playlistId: 'WL', contents: rows });
     const page = {
       responseContext: { _pad: pad },
@@ -638,7 +727,7 @@ function commentsFixPage() {
                 twoColumnRenderer: {
                   leftColumn: { entityMetadataRenderer: { title: 'Watch later' } },
                   rightColumn: {
-                    playlistVideoListRenderer: list([row('wwwwwwwwww1'), row('wwwwwwwwww2'), mixed])
+                    playlistVideoListRenderer: list([row('wwwwwwwwww1'), logged, mixed])
                   }
                 }
               }

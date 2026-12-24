@@ -227,7 +227,7 @@ function findJumpTarget(sb, segmentIdx, currentTime) {
   const seg = sb.skipSegments[segmentIdx];
   let jumpTarget = seg.end;
   const categories = [seg.categoryName];
-  const indices = [seg.originalIndex];
+  const taken = [seg];
   for (let i = segmentIdx + 1; i < sb.skipSegments.length; i++) {
     const next = sb.skipSegments[i];
     if (next.mode === 'mute') continue;
@@ -239,7 +239,13 @@ function findJumpTarget(sb, segmentIdx, currentTime) {
     if (next.start > jumpTarget + TIMING.CHAIN_GAP) break;
     jumpTarget = Math.max(jumpTarget, next.end);
     categories.push(next.categoryName);
-    indices.push(next.originalIndex);
+    taken.push(next);
+  }
+  // Those skipped to their end. One that a manual segment cuts short is not
+  // done: with Skip Segments Once its rest would then play.
+  const indices = [];
+  for (let i = 0; i < taken.length; i++) {
+    if (taken[i].end <= jumpTarget) indices.push(taken[i].originalIndex);
   }
   // webOS 3 to 6 stall when seeked right to the end: stop just short of it.
   if (sb.legacy) {

@@ -6,7 +6,8 @@
  * the other features depend on, and the teardown when the watch page is left.
  * Then the webOS 25 first-playback kick (kickstart.js, on a webOS 25 user
  * agent), the setting flipped at runtime while a player is attached or with
- * none, and an inline preview player, which is never forced.
+ * none, an inline preview player, which is never forced, and the previews that
+ * open their video by themselves, which is then loaded at the best quality.
  *
  * Run: node tests/behaviour/video-quality-test.cjs [bundle] [legacy|modern]
  */
@@ -795,6 +796,66 @@ const controlsHidden = (d) => d.body.classList.contains('ytaf-hide-controls');
       'inline player: a playing video is not paused for an upgrade',
       player.calls.pause === 0 && player.calls.range.length === 0,
       JSON.stringify(player.calls)
+    );
+  }
+
+  // ---- a preview left playing opens its video: loaded, not carried on (#114, #236) ----
+  // YouTube's timer opens it after 39 s, and the flag in its command has the
+  // preview itself carry on as the video, at the preview's low quality for
+  // about 30 s more. The shape is a webOS 25 TV's (foxi69's fork).
+  {
+    const command = {
+      videoId: 'vid00000001',
+      startDelayMs: 3000,
+      durationMs: 40000,
+      autotransitionDelayMs: 39000,
+      forceSeamlessAutotransition: true,
+      blockAdoption: true
+    };
+    const text = (indent) =>
+      JSON.stringify(
+        {
+          responseContext: {},
+          contents: [
+            { tileRenderer: { onFocusCommand: { startInlinePlaybackCommand: command } } },
+            { note: 'the "forceSeamlessAutotransition":true flag, quoted in a text' }
+          ],
+          padding: 'x'.repeat(600)
+        },
+        null,
+        indent
+      );
+    const parsed = (win, indent) => {
+      const data = win.JSON.parse(text(indent));
+      return {
+        command: data.contents[0].tileRenderer.onFocusCommand.startInlinePlaybackCommand,
+        note: data.contents[1].note
+      };
+    };
+    for (const indent of [0, 2]) {
+      const { win } = createPage({ config: { forceHighResVideo: true } });
+      const { command: c, note } = parsed(win, indent);
+      t(
+        `Force Max Quality, ${indent ? 'a pretty-printed' : 'a compact'} answer: the video is loaded, as with OK on the tile`,
+        c.forceSeamlessAutotransition === false && c.autotransitionDelayMs === 39000,
+        JSON.stringify(c)
+      );
+      t(
+        'and the sound does not fade out before that, which YouTube does without the flag',
+        c.fadeoutDurationMs === 1,
+        JSON.stringify(c)
+      );
+      t(
+        'a text that quotes the flag stays as it is',
+        note === 'the "forceSeamlessAutotransition":true flag, quoted in a text',
+        note
+      );
+    }
+    const { win } = createPage({ config: { forceHighResVideo: false } });
+    t(
+      'without Force Max Quality the preview carries on, as YouTube has it',
+      JSON.stringify(parsed(win, 0).command) === JSON.stringify(command),
+      JSON.stringify(parsed(win, 0).command)
     );
   }
 

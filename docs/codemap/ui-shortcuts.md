@@ -130,7 +130,7 @@ Engagement panel detection: whichever of the two shells exists.
 Whether YouTube's engagement panel (comments, description) is on screen.
 
 - **Calls:** [getEngagementPanel](#fn-helpers-js-getengagementpanel)
-- **Called by:** [ui/shortcuts/playback.js › hideControlsAfterPause](#fn-playback-js-hidecontrolsafterpause)
+- **Called by:** [ui/shortcuts/playback.js › hideControlsAfterPause](#fn-playback-js-hidecontrolsafterpause), [ui/shortcuts/seek.js › doSkipChapter](#fn-seek-js-doskipchapter)
 - **Browser:** `getComputedStyle`
 
 <a id="fn-helpers-js-announcepressed"></a>
@@ -209,10 +209,33 @@ Asks YouTube to soft-reload the current page, with the same innertube command it
 
 > The watch-page side panels: comments (or live chat), description and the save dialog, each toggled like the remote would: Back when it is open, its button when it is not.
 
-114 lines · imports [ui/toast/index.js](ui-toast.md#mod-index-js), [ui/shortcuts/helpers.js](#mod-helpers-js), [features/return-dislike/bootstrap.js](features-return-dislike.md#mod-bootstrap-js), [core/selectors.js](core.md#mod-selectors-js), [ui/shortcuts/log.js](#mod-log-js) · imported by [ui/shortcuts/actions.js](#mod-actions-js)
+141 lines · imports [ui/toast/index.js](ui-toast.md#mod-index-js), [ui/shortcuts/helpers.js](#mod-helpers-js), [features/return-dislike/bootstrap.js](features-return-dislike.md#mod-bootstrap-js), [core/selectors.js](core.md#mod-selectors-js), [ui/shortcuts/log.js](#mod-log-js) · imported by [ui/shortcuts/actions.js](#mod-actions-js)
+
+<a id="fn-panels-js-findactionbutton"></a>
+**`findActionButton(matches)`** · function · L20–27
+
+The button under the player whose renderer data `matches`, or null: found by what it does, not by its label or classes, which change with YouTube's language and builds (in Hungarian on webOS 25 no selector matched one). From foxi69's fork.
+
+- **Called by:** [findDescriptionButton](#fn-panels-js-finddescriptionbutton), [saveToPlaylist](#fn-panels-js-savetoplaylist), [toggleComments](#fn-panels-js-togglecomments)
+- **Selectors:** `PLAYER_ACTION_BUTTONS`, `BUTTON_SHELLS`
+- **Browser:** `querySelectorAll`, `querySelector`
+
+<a id="fn-panels-js-iconof"></a>
+**`iconOf(data)`** · arrow · L30–30
+
+The name of a button's icon ('COMMENT', 'BOOKMARK_BORDER'), '' without one.
+
+- **Called by:** [saveToPlaylist](#fn-panels-js-savetoplaylist), [toggleComments](#fn-panels-js-togglecomments)
+
+<a id="fn-panels-js-panelof"></a>
+**`panelOf(data)`** · arrow · L33–33
+
+The id of the side panel a button opens.
+
+- **Called by:** [findDescriptionButton](#fn-panels-js-finddescriptionbutton), [toggleComments](#fn-panels-js-togglecomments)
 
 <a id="fn-panels-js-firstmatch"></a>
-**`firstMatch(selectors)`** · function · L16–22
+**`firstMatch(selectors)`** · function · L36–42
 
 The first element a candidate selector finds, in the order given (a key press, a few lookups).
 
@@ -220,14 +243,14 @@ The first element a candidate selector finds, in the order given (a key press, a
 - **Browser:** `querySelector`
 
 <a id="fn-panels-js-ispressed"></a>
-**`isPressed(button)`** · arrow · L25–28
+**`isPressed(button)`** · arrow · L45–48
 
 Whether a toggle button shows as on (aria-pressed or aria-selected).
 
 - **Called by:** [togglePanelButton](#fn-panels-js-togglepanelbutton)
 
 <a id="fn-panels-js-togglepanelbutton"></a>
-**`togglePanelButton({ button, name, isOpen = isEngagementPanelVisible, onOpened })`** · function · L35–45
+**`togglePanelButton({ button, name, isOpen = isEngagementPanelVisible, onOpened })`** · function · L55–65
 
 Toggles a panel: Back when `isOpen()` says it is up (or its button reads pressed), else a click on `button` with `onOpened` afterwards; a toast when there is no button to click.
 
@@ -235,25 +258,26 @@ Toggles a panel: Back when `isOpen()` says it is up (or its button reads pressed
 - **Called by:** [saveToPlaylist](#fn-panels-js-savetoplaylist), [toggleComments](#fn-panels-js-togglecomments), [toggleDescription](#fn-panels-js-toggledescription)
 
 <a id="fn-panels-js-togglecomments"></a>
-**`toggleComments()`** · function, exported · L51–69
+**`toggleComments()`** · function, exported · L71–92
 
 Opens or closes the comments, or the live chat on a live stream; says so when neither is available.
 
-- **Calls:** [ui/shortcuts/helpers.js › announcePressed](#fn-helpers-js-announcepressed), [ui/shortcuts/helpers.js › triggerInternal](#fn-helpers-js-triggerinternal), [firstMatch](#fn-panels-js-firstmatch), [togglePanelButton](#fn-panels-js-togglepanelbutton), [ui/toast/index.js › showNotification](ui-toast.md#fn-index-js-shownotification)
+- **Calls:** [ui/shortcuts/helpers.js › announcePressed](#fn-helpers-js-announcepressed), [ui/shortcuts/helpers.js › triggerInternal](#fn-helpers-js-triggerinternal), [findActionButton](#fn-panels-js-findactionbutton), [firstMatch](#fn-panels-js-firstmatch), [iconOf](#fn-panels-js-iconof), [panelOf](#fn-panels-js-panelof), [togglePanelButton](#fn-panels-js-togglepanelbutton), [ui/toast/index.js › showNotification](ui-toast.md#fn-index-js-shownotification)
 - **Selectors:** `COMMENTS_BUTTONS`, `BUTTON_SHELLS`, `LIVE_CHAT_BUTTON`
 - **Browser:** `querySelector`
 
 <a id="fn-panels-js-finddescriptionbutton"></a>
-**`findDescriptionButton()`** · function · L72–81
+**`findDescriptionButton()`** · function · L95–106
 
-The description button, by its label text, else the generic text button.
+The description button: by the panel it opens, by its label text, else the generic text button.
 
+- **Calls:** [findActionButton](#fn-panels-js-findactionbutton), [panelOf](#fn-panels-js-panelof)
 - **Called by:** [toggleDescription](#fn-panels-js-toggledescription)
 - **Selectors:** `DESCRIPTION_LABEL`, `BUTTON_CONTAINER`, `DESCRIPTION_BUTTON_FALLBACK`
 - **Browser:** `querySelectorAll`, `querySelector`
 
 <a id="fn-panels-js-toggledescription"></a>
-**`toggleDescription()`** · function, exported · L87–102
+**`toggleDescription()`** · function, exported · L112–127
 
 Opens or closes the description panel; once it is open, the dislike counter is asked to look for it.
 
@@ -261,11 +285,11 @@ Opens or closes the description panel; once it is open, the dislike counter is a
 - **Browser:** `setTimeout`
 
 <a id="fn-panels-js-savetoplaylist"></a>
-**`saveToPlaylist()`** · function, exported · L105–114
+**`saveToPlaylist()`** · function, exported · L130–141
 
 Opens or closes the Save (Watch Later, playlists) dialog.
 
-- **Calls:** [firstMatch](#fn-panels-js-firstmatch), [togglePanelButton](#fn-panels-js-togglepanelbutton)
+- **Calls:** [findActionButton](#fn-panels-js-findactionbutton), [firstMatch](#fn-panels-js-firstmatch), [iconOf](#fn-panels-js-iconof), [togglePanelButton](#fn-panels-js-togglepanelbutton)
 - **Selectors:** `SAVE_BUTTONS`, `BUTTON_CONTAINER`, `OVERLAY_PANEL`
 - **Browser:** `querySelector`
 
@@ -275,20 +299,43 @@ Opens or closes the Save (Watch Later, playlists) dialog.
 
 > Playback: play/pause with the controls bar kept out of the way, and the subtitles toggle through the player API with a UI fallback.
 
-100 lines · imports [ui/toast/index.js](ui-toast.md#mod-index-js), [core/remote.js](core.md#mod-remote-js), [core/page-state.js](core.md#mod-page-state-js), [ui/shortcuts/bindings.js](#mod-bindings-js), [ui/shortcuts/helpers.js](#mod-helpers-js), [core/selectors.js](core.md#mod-selectors-js), [ui/hide-controls.js](ui.md#mod-hide-controls-js), [ui/shortcuts/log.js](#mod-log-js) · imported by [ui/shortcuts/actions.js](#mod-actions-js)
+136 lines · imports [ui/toast/index.js](ui-toast.md#mod-index-js), [core/remote.js](core.md#mod-remote-js), [core/page-state.js](core.md#mod-page-state-js), [ui/shortcuts/bindings.js](#mod-bindings-js), [ui/shortcuts/helpers.js](#mod-helpers-js), [core/selectors.js](core.md#mod-selectors-js), [ui/hide-controls.js](ui.md#mod-hide-controls-js), [ui/shortcuts/log.js](#mod-log-js) · imported by [ui/shortcuts/actions.js](#mod-actions-js)
+
+<a id="fn-playback-js-istrack"></a>
+**`isTrack(track)`** · arrow · L13–13
+
+Whether a track the player gives is one that is on (its own objects name the id vss_id).
+
+- **Called by:** [pickTrack](#fn-playback-js-picktrack), [toggleSubtitles](#fn-playback-js-togglesubtitles), [turnOnSubtitles](#fn-playback-js-turnonsubtitles)
+
+<a id="fn-playback-js-picktrack"></a>
+**`pickTrack(tracks)`** · function · L20–30
+
+The track to turn on when the player cannot choose: in the TV's language, one somebody wrote before a generated one, else the first. The list is in alphabetical order, so the first alone is Afrikaans on a video with many translations.
+
+- **Calls:** [isTrack](#fn-playback-js-istrack)
+- **Called by:** [turnOnSubtitles](#fn-playback-js-turnonsubtitles)
+
+<a id="fn-playback-js-turnonsubtitles"></a>
+**`turnOnSubtitles(player)`** · function · L36–53
+
+Turns captions on and returns the track, or undefined when there is none: the player's own choice first, which is what its captions button does (the viewer's last language, else the video's).
+
+- **Calls:** [isTrack](#fn-playback-js-istrack), [pickTrack](#fn-playback-js-picktrack)
+- **Called by:** [toggleSubtitles](#fn-playback-js-togglesubtitles)
 
 <a id="fn-playback-js-togglesubtitles"></a>
-**`toggleSubtitles(player)`** · function, exported · L16–60
+**`toggleSubtitles(player)`** · function, exported · L59–96
 
-Turns the captions on (the first track) or off through the player's API, or by pressing the captions button when the API has no answer; a toast says the result.
+Turns the captions on or off through the player's API, or by pressing the captions button when the API has no answer; a toast says the result.
 
-- **Calls:** [ui/shortcuts/helpers.js › announcePressed](#fn-helpers-js-announcepressed), [ui/shortcuts/helpers.js › triggerInternal](#fn-helpers-js-triggerinternal), [ui/toast/index.js › showNotification](ui-toast.md#fn-index-js-shownotification)
+- **Calls:** [ui/shortcuts/helpers.js › announcePressed](#fn-helpers-js-announcepressed), [ui/shortcuts/helpers.js › triggerInternal](#fn-helpers-js-triggerinternal), [isTrack](#fn-playback-js-istrack), [turnOnSubtitles](#fn-playback-js-turnonsubtitles), [ui/toast/index.js › showNotification](ui-toast.md#fn-index-js-shownotification)
 - **Called by:** [ui/shortcuts/actions.js › ACTIONS.toggle_subs.run](#fn-actions-js-actions-toggle-subs-run)
 - **Selectors:** `CAPTIONS_BUTTON`, `CAPTIONS_BUTTON_LEGACY`
 - **Browser:** `querySelector`
 
 <a id="fn-playback-js-notifyplaypause"></a>
-**`notifyPlayPause(msg)`** · function · L63–65
+**`notifyPlayPause(msg)`** · function · L99–101
 
 The play/pause toast, one at a time: a live one takes the new text.
 
@@ -296,7 +343,7 @@ The play/pause toast, one at a time: a live one takes the new text.
 - **Called by:** [playPause](#fn-playback-js-playpause)
 
 <a id="fn-playback-js-controlsfocused"></a>
-**`controlsFocused()`** · function · L68–71
+**`controlsFocused()`** · function · L104–107
 
 Whether YouTube's controls bar holds the focus.
 
@@ -305,7 +352,7 @@ Whether YouTube's controls bar holds the focus.
 - **Browser:** `querySelector`
 
 <a id="fn-playback-js-hidecontrolsafterpause"></a>
-**`hideControlsAfterPause()`** · function · L79–88
+**`hideControlsAfterPause()`** · function · L115–124
 
 A pause brings the controls bar up. Unless it was up already, it is kept hidden for 750 ms with the shadows and the clock (ui/hide-controls.js) and, on the watch page with no side panel open, dismissed with a Back once it has taken the focus.
 
@@ -314,7 +361,7 @@ A pause brings the controls bar up. Unless it was up already, it is kept hidden 
 - **Browser:** `setTimeout`
 
 <a id="fn-playback-js-playpause"></a>
-**`playPause(video)`** · function, exported · L91–100
+**`playPause(video)`** · function, exported · L127–136
 
 Plays or pauses `video`, with a toast; after a pause the player controls are hidden again.
 
@@ -371,10 +418,17 @@ The shortcut router (capture phase, before YouTube): runs the action bound to th
 
 > Seeking: chapter skips read off the progress bar, and burst seeking that batches rapid presses into one jump.
 
-205 lines · imports [ui/toast/index.js](ui-toast.md#mod-index-js), [core/remote.js](core.md#mod-remote-js), [core/page-state.js](core.md#mod-page-state-js), [core/dom.js](core.md#mod-dom-js), [ui/shortcuts/helpers.js](#mod-helpers-js), [core/selectors.js](core.md#mod-selectors-js), [ui/shortcuts/log.js](#mod-log-js) · imported by [ui/shortcuts/actions.js](#mod-actions-js)
+222 lines · imports [ui/toast/index.js](ui-toast.md#mod-index-js), [core/remote.js](core.md#mod-remote-js), [core/page-state.js](core.md#mod-page-state-js), [core/dom.js](core.md#mod-dom-js), [ui/shortcuts/helpers.js](#mod-helpers-js), [core/selectors.js](core.md#mod-selectors-js), [ui/shortcuts/log.js](#mod-log-js) · imported by [ui/shortcuts/actions.js](#mod-actions-js)
+
+<a id="fn-seek-js-playing"></a>
+**`playing(video)`** · arrow · L13–13
+
+Which video is playing: YouTube plays the next one in the same &lt;video>, so its address and its source together say so.
+
+- **Called by:** [doSkipChapter](#fn-seek-js-doskipchapter), [performBurstSeek](#fn-seek-js-performburstseek)
 
 <a id="fn-seek-js-getchapterels"></a>
-**`getChapterEls()`** · function · L27–37
+**`getChapterEls()`** · function · L32–42
 
 The chapter markers on the progress bar, empty until the player UI has drawn them; the track's other children (the playhead, the buffer) are left out.
 
@@ -383,7 +437,7 @@ The chapter markers on the progress bar, empty until the player UI has drawn the
 - **Browser:** `querySelector`
 
 <a id="fn-seek-js-dismissforcedui"></a>
-**`dismissForcedUI()`** · arrow · L40–40
+**`dismissForcedUI()`** · arrow · L45–45
 
 The player UI was forced open for the markers; close it again once the seek is in.
 
@@ -392,7 +446,7 @@ The player UI was forced open for the markers; close it again once the seek is i
 - **Browser:** `setTimeout`
 
 <a id="fn-seek-js-skipchapter"></a>
-**`skipChapter(direction)`** · function, async, exported · L48–56
+**`skipChapter(direction)`** · function, async, exported · L53–61
 
 Skips to the next or previous chapter; one skip at a time, never on Shorts.
 
@@ -400,7 +454,7 @@ Skips to the next or previous chapter; one skip at a time, never on Shorts.
 - **Called by:** [ui/shortcuts/actions.js (at load)](#mod-actions-js)
 
 <a id="fn-seek-js-readdatastarts"></a>
-**`readDataStarts()`** · function · L66–77
+**`readDataStarts()`** · function · L71–82
 
 The chapters' starts in seconds, as the bar renderer's own data has them (`chapters[].start`), or an empty list when it has none. The widths of the markers are whole pixels (seconds off on a short video), and on a long video the bar draws only some chapters: 50 of 71 on a 4.7-hour one, read on a TV, which put a skip minutes off (NicholasBly/youtube-webos#225, point 3; fixed so in foxi69/youtube-webos 675ffad, four skips in a row exact on the TV).
 
@@ -409,33 +463,33 @@ The chapters' starts in seconds, as the bar renderer's own data has them (`chapt
 - **Browser:** `querySelector`
 
 <a id="fn-seek-js-readwidthstarts"></a>
-**`readWidthStarts(chapterEls, duration)`** · function · L80–97
+**`readWidthStarts(chapterEls, duration)`** · function · L85–102
 
 The chapters' starts in seconds worked out from the markers' widths; empty when none has a width.
 
 - **Called by:** [doSkipChapter](#fn-seek-js-doskipchapter)
 
 <a id="fn-seek-js-pickchaptertarget"></a>
-**`pickChapterTarget(starts, currentTime, direction)`** · function · L104–122
+**`pickChapterTarget(starts, currentTime, direction)`** · function · L109–127
 
 Where the skip lands, or -1: forward, the first chapter starting more than a second past the playhead; back, the start of the current chapter, or of the one before it within the first three seconds of the current one.
 
 - **Called by:** [doSkipChapter](#fn-seek-js-doskipchapter)
 
 <a id="fn-seek-js-doskipchapter"></a>
-**`doSkipChapter(direction)`** · function, async · L128–170
+**`doSkipChapter(direction)`** · function, async · L135–182
 
-Reads the chapters from the progress bar (showing the player UI first when they are not rendered), then seeks to the next or previous one.
+Reads the chapters from the progress bar (showing the player UI first when they are not rendered), then seeks to the next or previous one. The UI is shown with an OK, which reaches the player only while nothing else has the focus: not with the comments or the description open, nor on the end screen.
 
-- **Calls:** [core/dom.js › getVideo](core.md#fn-dom-js-getvideo), [core/remote.js › sendKey](core.md#fn-remote-js-sendkey), [dismissForcedUI](#fn-seek-js-dismissforcedui), [getChapterEls](#fn-seek-js-getchapterels), [pickChapterTarget](#fn-seek-js-pickchaptertarget), [readDataStarts](#fn-seek-js-readdatastarts), [readWidthStarts](#fn-seek-js-readwidthstarts), [ui/toast/index.js › showNotification](ui-toast.md#fn-index-js-shownotification)
+- **Calls:** [core/dom.js › getVideo](core.md#fn-dom-js-getvideo), [core/remote.js › sendKey](core.md#fn-remote-js-sendkey), [ui/shortcuts/helpers.js › isEngagementPanelVisible](#fn-helpers-js-isengagementpanelvisible), [dismissForcedUI](#fn-seek-js-dismissforcedui), [getChapterEls](#fn-seek-js-getchapterels), [pickChapterTarget](#fn-seek-js-pickchaptertarget), [playing](#fn-seek-js-playing), [readDataStarts](#fn-seek-js-readdatastarts), [readWidthStarts](#fn-seek-js-readwidthstarts), [ui/toast/index.js › showNotification](ui-toast.md#fn-index-js-shownotification)
 - **Called by:** [skipChapter](#fn-seek-js-skipchapter)
 - **Browser:** `setTimeout`
 
 <a id="fn-seek-js-performburstseek"></a>
-**`performBurstSeek(seconds, video)`** · function, exported · L180–205
+**`performBurstSeek(seconds, video)`** · function, exported · L193–222
 
-One press of a burst: the toast shows the running total at once, the video is moved by the pending part once the presses pause for 200 ms (a seek per press froze the UI), and a change of direction starts the toast's total over; the part not applied yet still counts. The reset 1.2 s later ends only the toast's total: the part not applied yet is the seek timer's, and a stalled event loop may run the two in either order.
+One press of a burst: the toast shows the running total at once, the video is moved by the pending part once the presses pause for 200 ms (a seek per press froze the UI), and a change of direction starts the toast's total over; the part not applied yet still counts, unless another video plays by now. The reset 1.2 s later ends only the toast's total: the part not applied yet is the seek timer's, and a stalled event loop may run the two in either order.
 
-- **Calls:** [ui/toast/index.js › showNotification](ui-toast.md#fn-index-js-shownotification)
+- **Calls:** [playing](#fn-seek-js-playing), [ui/toast/index.js › showNotification](ui-toast.md#fn-index-js-shownotification)
 - **Called by:** [ui/shortcuts/actions.js (at load)](#mod-actions-js)
 - **Browser:** `setTimeout`

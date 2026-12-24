@@ -15,7 +15,10 @@
  * Fix: for every YouTube CSS rule tied to the closing classes that hides or
  * zero-sizes something, add an override that keeps the element laid out but
  * invisible. The panel looks the same while it closes, the ResizeObserver
- * never sees 0, and the saved state keeps the real heights.
+ * never sees 0, and the saved state keeps the real heights. The override
+ * undoes what the rule collapses and nothing else, for the selectors that name
+ * a closing class only: a minified stylesheet merges rules of the same body, and
+ * the others in the list hide elements that must stay hidden.
  *
  * The closing class is ALSO briefly present while a panel opens, and the
  * Description panel's rows are built and measured during that moment - so the
@@ -47,32 +50,47 @@ let styleEl = null;
 let foundRules = false;
 let scans = 0;
 
-/** Whether a CSS length is zero ('0', '0px' or '0rem'). */
-function isZero(v) {
-  return v === '0' || v === '0px' || v === '0rem';
+// A closing class as a whole class name.
+const CLOSE_CLASS_RE = new RegExp(`\\.(?:${CLOSE_CLASSES.join('|')})(?![\\w-])`);
+// What a :not() names, the element has not.
+const NOT_RE = /:not\([^)]*\)/g;
+// The commas of a selector list, not those inside :not(a, b) or :is(a, b).
+const LIST_COMMA_RE = /,(?![^(]*\))/;
+
+/** Whether a selector asks for a closing class. */
+const namesCloseClass = (selector) => CLOSE_CLASS_RE.test(selector.replace(NOT_RE, ''));
+
+/** Whether a CSS length is zero, in any unit. */
+const isZero = (value) => /^0+(?:\.0*)?(?:[a-z]+|%)?$/i.test(value || '');
+
+/** The declarations that undo what a rule's style collapses; none when it collapses nothing. */
+function undoCollapse(style) {
+  const undone = [];
+  if (style.display === 'none') undone.push('display: block');
+  if (isZero(style.height)) undone.push('height: auto');
+  if (isZero(style.width)) undone.push('width: auto');
+  if (isZero(style.maxHeight)) undone.push('max-height: none');
+  return undone;
 }
 
-/** Whether a style rule's selector names a closing class and its style collapses the element. */
-function collapses(rule) {
-  const sel = rule.selectorText;
-  let usesCloseClass = false;
-  for (let j = 0; j < CLOSE_CLASSES.length; j++) {
-    if (sel.indexOf('.' + CLOSE_CLASSES[j]) !== -1) {
-      usesCloseClass = true;
-      break;
-    }
-  }
-  if (!usesCloseClass) return false;
-  const s = rule.style;
-  return s.display === 'none' || isZero(s.height) || isZero(s.width) || isZero(s.maxHeight);
+/** The override rules for one of YouTube's: one for each selector of a closing panel it collapses. */
+function overridesOf(rule) {
+  if (!namesCloseClass(rule.selectorText)) return [];
+  const undone = undoCollapse(rule.style);
+  if (!undone.length) return [];
+  const body = undone.concat('visibility: hidden').join(' !important; ');
+  return rule.selectorText
+    .split(LIST_COMMA_RE)
+    .filter(namesCloseClass)
+    .map((selector) => `${selector.trim()} { ${body} !important; }`);
 }
 
-/** The selectors of every collapsing rule in every stylesheet, tested as they are met. */
-function findCollapsingSelectors() {
-  const sels = [];
+/** The overrides for every collapsing rule in every stylesheet. */
+function findOverrides() {
+  let found = [];
 
   /**
-   * Collects the selectors of the rules that collapse a closing panel, descending into @media and
+   * Collects the overrides for the rules that collapse a closing panel, descending into @media and
    * @supports blocks.
    */
   const walk = (list) => {
@@ -80,7 +98,7 @@ function findCollapsingSelectors() {
     for (let i = 0; i < list.length; i++) {
       const r = list[i];
       if (r.selectorText) {
-        if (collapses(r)) sels.push(r.selectorText);
+        found = found.concat(overridesOf(r));
       } else if (r.cssRules) {
         walk(r.cssRules); // @media / @supports
       }
@@ -104,7 +122,7 @@ function findCollapsingSelectors() {
       }
     }
   }
-  return sels;
+  return found;
 }
 
 /**
@@ -119,7 +137,7 @@ function applyFix(fromStartup) {
     scans++;
   }
 
-  const sels = findCollapsingSelectors();
+  const overrides = findOverrides();
   if (!styleEl) {
     styleEl = document.createElement('style');
     styleEl.id = 'ytaf-comments-close-fix';
@@ -127,17 +145,10 @@ function applyFix(fromStartup) {
   }
 
   let css = FALLBACK_CSS;
-  if (sels.length) {
+  if (overrides.length) {
     foundRules = true;
-    css = sels
-      .map(
-        (s) =>
-          s +
-          ' { display: block !important; height: auto !important; width: auto !important;' +
-          ' max-height: none !important; visibility: hidden !important; }'
-      )
-      .join('\n');
-    log.info('Close-collapse override applied to: ' + sels.join(' , '));
+    css = overrides.join('\n');
+    log.info('Close-collapse overrides applied:', css);
   } else if (!fromStartup) {
     log.info(
       'No collapsing close rule found (scan ' + scans + '/' + MAX_SCANS + '), using fallback'

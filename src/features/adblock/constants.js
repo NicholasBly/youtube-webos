@@ -31,6 +31,8 @@ export const YT_CONSTANTS = {
   TIME_STATUS_STYLE_LIVE_LONG: 'THUMBNAIL_OVERLAY_TIME_STATUS_RENDERER_STYLE_LIVE',
   CONTENT_TYPE_LIVE: 'TILE_CONTENT_TYPE_LIVE',
   CONTENT_TYPE_SHORTS: 'TILE_CONTENT_TYPE_SHORTS',
+  CONTENT_TYPE_VIDEO_AD: 'TILE_CONTENT_TYPE_VIDEO_AD',
+  LOCKUP_TYPE_SHORT: 'LOCKUP_CONTENT_TYPE_SHORT',
   VIDEO_TYPE_REEL_AD: 'REEL_VIDEO_TYPE_AD'
 };
 
@@ -46,9 +48,10 @@ export const CONFIG_KEYS = {
   ENDCARDS: 'hideEndcards',
   THUMBNAILS: 'upgradeThumbnails',
   ROWS_AHEAD: 'enableRowsAhead',
-  DEARROW: 'enableDeArrow'
+  DEARROW: 'enableDeArrow',
+  MAX_QUALITY: 'forceHighResVideo'
 };
 
-// Response types left untouched (no filtering, text fixes, thumbnails or nav
-// entries) while a Short is playing.
+// Response types left untouched while a Short is playing (no filtering,
+// thumbnails or nav entries), but for the legacy emoji fix.
 export const IGNORE_ON_SHORTS = new Set(['SEARCH', 'PLAYER', 'ACTION']);

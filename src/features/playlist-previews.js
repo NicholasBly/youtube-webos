@@ -6,7 +6,8 @@
 // after 39 s (NicholasBly/youtube-webos#227, and #221's playlist report).
 // Home, search and Subscriptions keep their previews. Seen and fixed on a
 // webOS 25 TV by foxi69 (foxi69/youtube-webos 94efeb3), whose response shapes
-// the tests use.
+// the tests use. On webOS 26 TVs it differs: one shows the preview on the row,
+// on another it fills the screen (foxi69, 2026-12), so it is dropped there too.
 //
 // Called by the JSON.parse hook on every response, whatever the settings: a
 // few property reads, and a walk of the rows only on a playlist page. Should
@@ -15,9 +16,13 @@ import { SCHEMA_REGISTRY, getByPath } from '../core/innertube.js';
 
 const { rowsPath, continuationKey } = SCHEMA_REGISTRY.paths.PLAYLIST;
 
+/** Whether a command holds nothing but what YouTube logs with it. */
+const onlyLogs = (command) =>
+  Object.keys(command).every((key) => key === 'clickTrackingParams' || key === 'commandMetadata');
+
 /**
  * Takes the preview command off every row of the playlist in `data`, and the
- * row's focus command with it when that was all it held. Returns how many rows
+ * row's focus command with it when that was all it did. Returns how many rows
  * lost one.
  */
 export function dropPlaylistRowPreviews(data) {
@@ -31,7 +36,7 @@ export function dropPlaylistRowPreviews(data) {
     const focus = tile && tile.onFocusCommand;
     if (!focus || !focus.startInlinePlaybackCommand) continue;
     delete focus.startInlinePlaybackCommand;
-    if (Object.keys(focus).length === 0) delete tile.onFocusCommand;
+    if (onlyLogs(focus)) delete tile.onFocusCommand;
     dropped++;
   }
   return dropped;

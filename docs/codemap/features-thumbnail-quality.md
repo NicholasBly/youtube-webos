@@ -330,32 +330,32 @@ Milliseconds left on the navigation pause; 0 when the remote is quiet.
 
 > How a rung's existence is checked: a HEAD request off screen, an image load on screen, and the mode's best rung resolved against the floor.
 
-113 lines · imports [features/thumbnail-quality/constants.js](#mod-constants-js), [features/thumbnail-quality/ladder.js](#mod-ladder-js), [features/thumbnail-quality/state.js](#mod-state-js) · imported by [features/thumbnail-quality/probes.js](#mod-probes-js)
+115 lines · imports [features/thumbnail-quality/constants.js](#mod-constants-js), [features/thumbnail-quality/ladder.js](#mod-ladder-js), [features/thumbnail-quality/state.js](#mod-state-js) · imported by [features/thumbnail-quality/probes.js](#mod-probes-js)
 
 <a id="fn-probe-transport-js-headexists"></a>
-**`headExists(url)`** · function · L20–52
+**`headExists(url)`** · function · L21–54
 
 Whether the URL exists, by a HEAD request: true, false, UNKNOWN, or null when the answer carried no readable Content-Length (a cross-origin answer on Chromium 38 and 53), in which case the caller loads the image instead. A grey placeholder answered 200 with a tiny body counts as missing too.
 
 - **Browser:** `XMLHttpRequest`
 
 <a id="fn-probe-transport-js-headexists-xhr-onload"></a>
-**`headExists.xhr.onload()`** · assigned · L36–40
+**`headExists.xhr.onload()`** · assigned · L37–42
 
-A 2xx answer: whether the file is bigger than YouTube's grey placeholder (null when the size is not given); anything else is missing.
+A 2xx answer: whether the file is bigger than YouTube's grey placeholder (null when the size is not given); a 404: missing; anything else is no answer.
 
 <a id="fn-probe-transport-js-headexists-xhr-onerror"></a>
-**`headExists.xhr.onerror()`** · assigned · L42–42
+**`headExists.xhr.onerror()`** · assigned · L44–44
 
 A network error: unknown.
 
 <a id="fn-probe-transport-js-headexists-xhr-ontimeout"></a>
-**`headExists.xhr.ontimeout()`** · assigned · L45–45
+**`headExists.xhr.ontimeout()`** · assigned · L47–47
 
 A timeout: unknown.
 
 <a id="fn-probe-transport-js-imageexists"></a>
-**`imageExists(url)`** · function · L67–97
+**`imageExists(url)`** · function · L69–99
 
 Whether the URL exists, by loading the image.
 
@@ -366,28 +366,28 @@ Used for tiles the app has already rendered. In the modes that draw unproven run
 - **Browser:** `Image`, `setTimeout`
 
 <a id="fn-probe-transport-js-imageexists-finish"></a>
-**`imageExists.finish(ok)`** · arrow · L80–87
+**`imageExists.finish(ok)`** · arrow · L82–89
 
 Settles the probe once, with its timer and the image's handlers cleared.
 
 - **Called by:** [imageExists](#fn-probe-transport-js-imageexists), [imageExists.img.onerror](#fn-probe-transport-js-imageexists-img-onerror), [imageExists.img.onload](#fn-probe-transport-js-imageexists-img-onload)
 
 <a id="fn-probe-transport-js-imageexists-img-onload"></a>
-**`imageExists.img.onload()`** · assigned · L90–90
+**`imageExists.img.onload()`** · assigned · L92–92
 
 A missing derivative can also come back 200 with a grey placeholder, which loads fine and has to be caught on its dimensions instead.
 
 - **Calls:** [imageExists.finish](#fn-probe-transport-js-imageexists-finish)
 
 <a id="fn-probe-transport-js-imageexists-img-onerror"></a>
-**`imageExists.img.onerror()`** · assigned · L93–93
+**`imageExists.img.onerror()`** · assigned · L95–95
 
 The image failed to load: unknown (a 404 and a network error look the same to an &lt;img>).
 
 - **Calls:** [imageExists.finish](#fn-probe-transport-js-imageexists-finish)
 
 <a id="fn-probe-transport-js-resolvequality"></a>
-**`resolveQuality(videoId, onScreen)`** · function, async, exported · L105–113
+**`resolveQuality(videoId, onScreen)`** · function, async, exported · L107–115
 
 The mode's best rung if it exists, else the guaranteed floor. On screen the image is asked (imageExists: cached in Fast mode, the promotion's own load otherwise); off screen a HEAD, because an &lt;img> there would pull down a full image nobody is looking at.
 

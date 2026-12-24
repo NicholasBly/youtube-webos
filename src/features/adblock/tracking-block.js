@@ -10,6 +10,17 @@ import { log } from './log.js';
 // top of them. The fetch listener comes and goes with the setting.
 let active = false;
 let xhrInstalled = false;
+// Where the blocked XMLHttpRequests go, once one was.
+let emptyUrl = '';
+
+/**
+ * The address of an empty answer: a request for it completes with status 200 and no body, so the
+ * caller goes on as if its own had arrived. Not data:text/plain, which fails on webOS 3, and on
+ * webOS 4 and 5 once a request header is set (seen in Chromium 38, 53 and 67).
+ */
+function emptyAnswer() {
+  return emptyUrl || (emptyUrl = URL.createObjectURL(new Blob([])));
+}
 
 /** Cancels a fetch to a telemetry path (the 'request' listener of the fetch hook). */
 const telemetryFetchHandler = (evt) => {
@@ -31,8 +42,8 @@ function installXHRWrappers() {
   const originalSend = window.XMLHttpRequest.prototype.send;
 
   /**
-   * Marks a request to a telemetry path and points it at an empty data: URL, so it completes
-   * without reaching YouTube.
+   * Marks a request to a telemetry path and points it at an empty answer, so it completes without
+   * reaching YouTube.
    */
   window.XMLHttpRequest.prototype.open = function (method, url) {
     // `arguments` rather than a rest parameter: no helper allocation per call.
@@ -54,9 +65,8 @@ function installXHRWrappers() {
 
     if (this.__ytafBlocked) {
       log.debug('Blocked telemetry XHR request:', urlStr);
-      // Point the request at an empty data: URL instead of refusing to send.
       const isAsync = arguments.length > 2 ? arguments[2] : true;
-      return originalOpen.call(this, 'GET', 'data:text/plain,', isAsync);
+      return originalOpen.call(this, 'GET', emptyAnswer(), isAsync);
     }
     return originalOpen.apply(this, arguments);
   };

@@ -9,9 +9,52 @@ import { SELECTORS } from '../../core/selectors.js';
 import { hideControlsFor } from '../hide-controls.js';
 import { log } from './log.js';
 
+/** Whether a track the player gives is one that is on (its own objects name the id vss_id). */
+const isTrack = (track) => !!track && !!(track.languageCode || track.vssId || track.vss_id);
+
 /**
- * Turns the captions on (the first track) or off through the player's API, or by pressing the
- * captions button when the API has no answer; a toast says the result.
+ * The track to turn on when the player cannot choose: in the TV's language, one somebody wrote
+ * before a generated one, else the first. The list is in alphabetical order, so the first alone is
+ * Afrikaans on a video with many translations.
+ */
+function pickTrack(tracks) {
+  const language = String(navigator.language || '').split('-')[0];
+  let generated = null;
+  for (let i = 0; i < tracks.length; i++) {
+    const track = tracks[i];
+    if (!isTrack(track) || String(track.languageCode).split('-')[0] !== language) continue;
+    if (track.kind !== 'asr') return track;
+    generated = generated || track;
+  }
+  return generated || tracks[0];
+}
+
+/**
+ * Turns captions on and returns the track, or undefined when there is none: the player's own choice
+ * first, which is what its captions button does (the viewer's last language, else the video's).
+ */
+function turnOnSubtitles(player) {
+  if (typeof player.toggleSubtitlesOn === 'function') {
+    try {
+      player.toggleSubtitlesOn();
+    } catch (e) {
+      log.debug('The player could not choose a track:', e);
+    }
+    const chosen = player.getOption('captions', 'track');
+    if (isTrack(chosen)) return chosen;
+  }
+  let tracks = player.getOption('captions', 'tracklist');
+  if (!tracks || !tracks.length) {
+    tracks = (player.getVideoData && player.getVideoData()?.captionTracks) || [];
+  }
+  const track = pickTrack(tracks);
+  if (track) player.setOption('captions', 'track', track);
+  return track;
+}
+
+/**
+ * Turns the captions on or off through the player's API, or by pressing the captions button when the
+ * API has no answer; a toast says the result.
  */
 export function toggleSubtitles(player) {
   let toggledViaApi = false;
@@ -19,22 +62,15 @@ export function toggleSubtitles(player) {
     if (typeof player.loadModule === 'function') player.loadModule('captions');
     if (typeof player.getOption === 'function' && typeof player.setOption === 'function') {
       try {
-        const currentTrack = player.getOption('captions', 'track');
-        const isEnabled = currentTrack && (currentTrack.languageCode || currentTrack.vssId);
-        if (isEnabled) {
+        if (isTrack(player.getOption('captions', 'track'))) {
           player.setOption('captions', 'track', {});
           showNotification('Subtitles: OFF');
           toggledViaApi = true;
         } else {
-          const trackList = player.getOption('captions', 'tracklist');
-          const videoData = player.getVideoData ? player.getVideoData() : null;
-          const targetTrack =
-            (trackList && trackList[0]) ||
-            (videoData && videoData.captionTracks && videoData.captionTracks[0]);
-          if (targetTrack) {
-            player.setOption('captions', 'track', targetTrack);
+          const track = turnOnSubtitles(player);
+          if (track) {
             showNotification(
-              `Subtitles: ON (${targetTrack.languageName || targetTrack.name || targetTrack.languageCode})`
+              `Subtitles: ON (${track.languageName || track.name || track.languageCode})`
             );
             toggledViaApi = true;
           }

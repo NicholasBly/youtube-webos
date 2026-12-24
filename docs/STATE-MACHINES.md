@@ -104,7 +104,8 @@ stateDiagram-v2
 | Destroyed | `isDestroyed`; every handle below is gone | (end) |
 
 - The API is asked on the primary server, then the fallback, then again after
-  2 s and 4 s (`API.retryMs`). An empty list or no list at all destroys the
+  2, 4, 15, 30 and 60 s (`API.retryMs`: a TV back from standby can be without
+  network for half a minute). An empty list or no list at all destroys the
   handler; see Done above.
 - `destroy()` rules (checked): no `<video>` bound, no frame pending
   (`rafIds` empty), no observer, no wait, no watchdog, no prompt, no mute
@@ -284,6 +285,11 @@ resume over two frames). webOS 25 only: `kickstartInProgress`,
 - `isForceEnabled()` is the one answer to "is quality forced now": the
   setting, not an inline preview, not capped by the playback speed
   (`core/speed-cap.js`).
+- A preview that opens its video by itself (39 s in) would carry its own low
+  quality on for about 30 s, and by the rule above it is left alone. With the
+  setting on, the parse hook takes YouTube's carry-on flag out of the
+  responses instead (`adblock/text-fixes.js` `loadOpenedPreviews`), so the
+  video is loaded as OK on the tile loads it, with the 4320 preference.
 
 ## Screensaver fix
 
@@ -300,6 +306,11 @@ resume over two frames). webOS 25 only: `kickstartInProgress`,
   arms one check (`pending`) 2 s ahead, which seeks in place when the clock
   has not moved. `pause` or another `playing` cancels it; the nudge's own
   `playing` finds no `pausedAt` and is not checked again.
+- **The TV's power service** (`tv-power.js`): registered once, for the life of
+  the page (`bridges[0]` keeps the subscription alive); each announced
+  screensaver is answered at once, from whether a video plays on the watch
+  page or Shorts at that moment. A TV that refuses, or has no bridge, leaves
+  it at that.
 
 ## Max Thumbnail Quality
 
@@ -345,20 +356,29 @@ Per video (`videos`, a Map of videoId to record):
 | --- | --- |
 | New | record created by `patchResponseTiles`, id queued for a lookup |
 | Fetching | `fetching` (the branding request's promise, shared) |
-| Fetched | `fetched`, `raw` (the answer, or null) |
+| Failed | `failures` (how often), `fetched` still false: queued again after 10 s, 1 min and 5 min (`LOOKUP_RETRIES_MS`), then left. Resolved meanwhile without an answer (formatting, the fallback thumbnail) |
+| Fetched | `fetched`, `raw` (the answer) |
 | Resolved | `resolved`; `title`, `thumb` (null: YouTube's own), `crowdTitle`, `crowdThumb` |
 | Shown | `shownTitle`, `shownThumb` (what the sweep last wrote, so it can be put back) |
 
-- `tiles` are the response objects of the video (the last 8), written to
-  when it resolves; `originals` (a WeakMap) is what each had.
+- `tiles` are the response objects of the video (the last 8; a `tileRenderer`
+  or a `lockupViewModel`), written to when it resolves; `originals` (a
+  WeakMap) is what each had.
+- A frame of the thumbnail server's that is not rendered yet (a submitted one
+  or the random one) is asked for again after 10 and 30 s
+  (`FRAME_RETRIES_MS`). An image that never settles counts as failed after
+  15 s, so it gives its place among the four lookups back.
 - `generation` (`state.js`) is bumped by every settings change and wipe: an
   answer that lands for an older generation is dropped.
 - The lookup pump: `queue`, `active` (at most 4). The sweep: `sweepTimer`
   (at most one pending, 300 ms after a parse, a lookup or a key press).
 - A wipe (1000 videos, or the thumbnail copies' memory budget) puts every
-  original back, then forgets everything.
-- The walk of a response is skipped when its JSON text holds no
-  `"tileRenderer"` key (`window.__ytafDeArrowStats` counts both).
+  original back, then forgets everything but the videos on screen (at most 60,
+  `KEPT_ON_SCREEN`), which keep their answers and are decided again. Switched
+  off, nothing is kept. `epoch` (`thumbs.js`) is bumped by it: a copy still
+  being drawn then is freed, not kept.
+- The walk of a response is skipped when its JSON text holds neither key
+  (`window.__ytafDeArrowStats` counts both).
 
 ## Options panel
 
@@ -394,9 +414,13 @@ Per video (`videos`, a Map of videoId to record):
   passed to YouTube. Burst actions (the seeks) are exempt.
 - **Burst seek** (`seek.js`): `seekAccumulator` (the total in the toast,
   reset 1.2 s after the last press or when the direction flips),
-  `pendingSeekOffset` (not applied yet; applied 200 ms after the last press).
+  `pendingSeekOffset` (not applied yet; applied 200 ms after the last press),
+  `seekVideo` (the address and source it is for: another video by then, and
+  the part not applied is dropped).
 - **Chapter skip**: `skipInFlight` (one at a time), `chaptersForcedFor` (the
   video whose player UI was already forced open once to read the markers).
+  The OK that opens it is not sent with a side panel open or the video over:
+  something else has the focus then.
 - **Play/pause**: after a pause the controls bar is hidden for 750 ms
   (`ui/hide-controls.js`: `saved` holds the shadows' own opacity while
   hidden, `timer` the end of the window).
@@ -411,8 +435,9 @@ Per video (`videos`, a Map of videoId to record):
 | State | Fields |
 | --- | --- |
 | Idle | `active === null`, `timer === null`, `frame === null`, `cleared` empty |
-| Following | `active` is the playing preview's `<video>`, `timer` the 5 s rescan; `cleared` the elements over it that lost their paint |
-| Lookup queued | Following and `frame` set: one lookup in the next frame, however many focus, transition and resize events came |
+| Following | `active` is the playing preview's `<video>`, `timer` the 5 s re-check; `cleared` the elements over it that lost their paint; `pageWatch` runs until YouTube's page changes (`pageChanged`), `lastPlace` is where the video was |
+| Focus moved | Following and `settle` set: a lookup once the focus has stayed put for 200 ms; a preview that the move stops ends it |
+| Lookup queued | Following and `frame` set: one lookup in the next frame, however many transition and resize events came |
 
 - "On" below means the setting or OLED-Care Mode (`wanted()`): OLED-Care's
   true-black page is drawn over every preview, on any TV (#231). The cover's
@@ -425,12 +450,16 @@ Per video (`videos`, a Map of videoId to record):
   finds the video paused, ended or gone: Idle, and every element in `cleared`
   gets its paint back.
 - A lookup restyles the page twice (a stylesheet that gives every element
-  `pointer-events: auto` goes in and out around `elementsFromPoint`), so it is
-  never run per event: per frame at most, and only while Following.
+  `pointer-events: auto` goes in and out around `elementsFromPoint`): 32 to
+  63 ms on 4000 elements in the engines of webOS 22 to 25 slowed down six
+  times. So it is never run per event, only while Following, and the 5 s
+  re-check skips it while nothing changed (every fifth, `skipped`, looks
+  anyway).
 - Rules: `cleared` is empty whenever `active` is null; an element carries the
-  `ytaf-preview-cover` class only while it is in `cleared`; nothing inside
-  the options panel (`.ytaf-ui-container`) is ever in it; a video as big as
-  the screen clears nothing.
+  `ytaf-preview-cover` class only while it is in `cleared`; only elements of
+  YouTube's page (`ytlr-app`) that cover at least half of the video are ever
+  in it, so never the options panel, the black screen or another row's
+  thumbnail; a video as big as the screen clears nothing.
 - The setting or OLED-Care Mode turned on while a preview plays, or a page change back to a
   page with previews: `sync()` finds the playing video and follows it at once.
 
@@ -445,11 +474,13 @@ change one toast in place) let go of a toast the moment it starts fading.
 
 | Machine | Where | States and fields |
 | --- | --- | --- |
-| Settings write | `core/config.js` | clean, or dirty with `pendingWriteTimer` (200 ms debounce; flushed on `beforeunload` and `pagehide`) |
+| Settings write | `core/config.js` | clean, or dirty with `pendingWriteTimer` (200 ms debounce; flushed on `beforeunload`, `pagehide` and when the app goes to the background) |
 | `<video>` cache | `core/dom.js` | `cachedVideo`, dropped when the page is neither watch nor Shorts or the element leaves the document |
 | Tracking Block | `features/adblock/tracking-block.js` | `active` follows the flag; `xhrInstalled` goes true once and stays (the wrappers are never removed, only gated) |
 | Fetch hook | `hooks/fetch.ts` | `registry` null until first use; with no listener and diagnostics off, every fetch takes the unwrapped path |
 | resolveCommand hook | `hooks/resolve-command.ts` | none, `pending` (one shared poll, 30 s), `registry`; a timed-out poll is retried by the next caller |
+| The first home screen | `features/adblock/early-browse.js` | settled once, at start: its answer still on the way (filtered when it lands), already drawn (Home is asked for once more, at the first browse page), or neither |
+| Remove Black Text Boxes | `features/app-quality-fix.js` | `observer` null (off), or watching `<body>`'s class; `ytaf-quality-stripped` on `<html>` says that YouTube's class was there, so that it can be given back |
 | Account-selector bypass | `features/auto-login/whos-watching.js` | `bypassUntil`: open for 15 s after start or a relaunch, closed (0) by the first bypass |
 | Comments fix | `features/comments-fix.js` | startup scans every second until the rules are found (`foundRules`) or the stylesheet count held still for two scans; then up to 3 scans on panel focus (`scans`) |
 | Clock | `features/watch/index.js` | no instance, or one per mode; shown or hidden by a class; `observedPlayer` is the player whose focus attribute is watched |
@@ -458,4 +489,4 @@ change one toast in place) let go of a toast the moment it starts fading.
 | Buffer limit | `hooks/buffer-limit.js` | per SourceBuffer `__ytafTrimming` while a trim's `remove()` runs (an append then waits for `updateend`); `appendPatched` once |
 | Legacy emoji fix | `features/emoji-font/observer.js` | `isObserving`; `emojiState.frameId` (one frame pending for the queued text nodes) |
 | Playlist row previews | `features/playlist-previews.js` | no state: every HOME_BROWSE and CONTINUATION response has its playlist rows' preview commands taken off, by path (`SCHEMA_REGISTRY.paths.PLAYLIST`); a moved path leaves the previews in |
-| Emoji and filter flags | `features/adblock/flags.js` | one snapshot (`cfgFlags`, `cfgFlagsNoEmoji`, `filterState`) recomputed on a setting change, never per parse |
+| Emoji and filter flags | `features/adblock/flags.js` | one snapshot (`cfgFlags`, its variants `cfgFlagsNoEmoji` and `cfgFlagsEmojiOnly`, `filterState`) recomputed on a setting change, never per parse |

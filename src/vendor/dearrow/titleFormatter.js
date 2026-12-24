@@ -633,13 +633,15 @@ export function cleanEmojis(title) {
   // \uFE0F is the emoji variation selector, it comes after non colored symbols to turn them into emojis
   // \uFE0E is similar but makes colored emojis into non colored ones
   // \u200D is the zero width joiner, it joins emojis together
+  // [ytaf] They follow an emoji as a set, [...]*, not as (?:\uFE0F?\uFE0E?...)*: the same text
+  // matches, but the original took twice as long with every joined emoji more in a row
 
   const cleaned = title
   // Clear extra spaces between emoji "words"
-  .replace(uRegExp(" ((?=\\p{Extended_Pictographic}|\u2606)(?=[^\uD83C\uDD70\uD83C\uDD8E\uD83C\uDD71\uD83C\uDD91\uD83C\uDD7E])\\S(?:\\uFE0F?\\uFE0E?\\p{Emoji_Modifier}?\\u200D?)*)+(?= )", "ug"), "")
+  .replace(uRegExp(" ((?=\\p{Extended_Pictographic}|\u2606)(?=[^\uD83C\uDD70\uD83C\uDD8E\uD83C\uDD71\uD83C\uDD91\uD83C\uDD7E])\\S[\\uFE0F\\uFE0E\\p{Emoji_Modifier}\\u200D]*)+(?= )", "ug"), "")
   // Emojis in between letters should be spaces, varient selector is allowed before to allow B emoji
-  .replace(uRegExp("(\\p{L}|[\\uFE0F\\uFE0E\uD83C\uDD8E\uD83C\uDD91])(?:(?=\\p{Extended_Pictographic}|\u2606)(?=[^\uD83C\uDD70\uD83C\uDD8E\uD83C\uDD71\uD83C\uDD91\uD83C\uDD7E])\\S(?:\\uFE0F?\\uFE0E?\\p{Emoji_Modifier}?\\u200D?)*)+(?=\\p{L}|[\uD83C\uDD70\uD83C\uDD8E\uD83C\uDD71\uD83C\uDD91\uD83C\uDD7E])", "ug"), "$1 ").
-  replace(uRegExp("(?=\\p{Extended_Pictographic}|\u2606)(?=[^\uD83C\uDD70\uD83C\uDD8E\uD83C\uDD71\uD83C\uDD91\uD83C\uDD7E])\\S(?:\\uFE0F?\\uFE0E?\\p{Emoji_Modifier}?\\u200D?)*", "ug"), "").
+  .replace(uRegExp("(\\p{L}|[\\uFE0F\\uFE0E\uD83C\uDD8E\uD83C\uDD91])(?:(?=\\p{Extended_Pictographic}|\u2606)(?=[^\uD83C\uDD70\uD83C\uDD8E\uD83C\uDD71\uD83C\uDD91\uD83C\uDD7E])\\S[\\uFE0F\\uFE0E\\p{Emoji_Modifier}\\u200D]*)+(?=\\p{L}|[\uD83C\uDD70\uD83C\uDD8E\uD83C\uDD71\uD83C\uDD91\uD83C\uDD7E])", "ug"), "$1 ").
+  replace(uRegExp("(?=\\p{Extended_Pictographic}|\u2606)(?=[^\uD83C\uDD70\uD83C\uDD8E\uD83C\uDD71\uD83C\uDD91\uD83C\uDD7E])\\S[\\uFE0F\\uFE0E\\p{Emoji_Modifier}\\u200D]*", "ug"), "").
   trim();
 
   if (cleaned.length > 0) {

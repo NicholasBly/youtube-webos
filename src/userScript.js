@@ -15,6 +15,7 @@ import 'whatwg-fetch';
 
 import {
   installParseHook,
+  filterEarlyBrowse,
   installStringifyHook,
   startTrackingBlock
 } from './features/adblock/index.js';
@@ -35,6 +36,7 @@ import './ui/index.js';
 import './features/sponsorblock/index.js';
 import './features/emoji-font/index.js';
 import './features/screensaver-fix/index.js';
+import './features/app-quality-fix.js';
 // Fix Black Tile Previews, webOS 22 and newer (a stand-in in the legacy build).
 import './features/preview-cover.js';
 import './features/comments-fix.js';
@@ -52,6 +54,8 @@ const log = createLogger('Main');
 installParseHook();
 installStringifyHook();
 installCodecHooks();
+// The one response that came too early for them.
+filterEarlyBrowse();
 if (typeof installBufferLimit === 'function' && getWebOSVersion() <= 4) {
   installBufferLimit();
   log.info('Initiating buffer limit');

@@ -60,10 +60,32 @@ What the table says:
   walked every response for tiles, comments and live chat included; the
   thumbnail fallback scanned every section it could not read. Both now ask
   the text first.
+- **A second `indexOf` is not free.** Looking for `"lockupViewModel"` as well
+  took DeArrow's row for comments from 78 to 125; looking for its end first
+  (`ViewModel"`, which starts with a letter the text is short of) brought it
+  back: 1 against 32 on 132 KB (0.8.6 b4). The table above is of b3; b4 is
+  the same within the noise.
 - **The fancy-letter fix (webOS 5+, 0.8.6 b3) is one `indexOf` miss** on
   responses without such letters: 3.3 on the 153 KB browse text, 4.7 with
   one fancy channel name (`features/math-letters.js`, timed on its own; the
   bench rows move more than that from run to run).
+
+### Outside the hook
+
+Measured in the engines themselves (Chromium 38 to 121 on a PC, see
+AGENTS.md), 0.8.6 b4:
+
+- **A stylesheet still on its way stops webOS 3 from drawing.** Chromium 38
+  draws no new element while a `<link rel=stylesheet>` that applies is
+  loading; Chromium 53 and newer do. The Google Fonts link of the emoji fix
+  held the first tiles back until it had answered: 4,286 ms with a font server
+  that takes 4 s, 318 ms with the link given `media="print"` until it has
+  loaded.
+- **A look-up of Fix Black Tile Previews restyles the whole page twice**: 5 to
+  9 ms on 4000 elements, 32 to 63 ms with the processor slowed down six times.
+  It ran in the frame of every focus move while a preview played, so five quick
+  presses made five of them; it now waits until the focus stays put, by when
+  the preview has most often stopped: none.
 
 ## Measuring a change
 
@@ -159,8 +181,3 @@ with new evidence.
    document-wide class selector while no player is on the page. Binding on
    the player's state events instead needs a check on Shorts, where
    `yt-player-state-change` is not published.
-4. **A failed segment fetch is final for the video** (see Per-video instance
-   in STATE-MACHINES.md): after the fallback server and two retries, a TV
-   that was still getting its network back shows no segments until the next
-   video. A retry on the next PLAYING would be cheap; it changes when the
-   API is asked, so it wants the maintainer's call.

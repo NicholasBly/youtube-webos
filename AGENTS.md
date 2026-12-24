@@ -112,7 +112,13 @@ one gets a rule there.
 
 - **jsdom is not a TV.** A CPU profile taken in the harness overstates
   global lookups and DOM access; Node's V8 is not V8 3.28. Trust removed
-  work over faster work.
+  work over faster work. It also draws nothing and loads no image, so what an
+  old engine does with a stylesheet, an image URL or an observer it cannot say.
+  The engines themselves run on a PC, headless, against a stand-in for
+  youtube.com/tv: Electron 1.4 is Chromium 53 (webOS 4), atom-shell 0.19
+  Chromium 38 (webOS 3), and the npm packages `chrome-aws-lambda` and
+  `@sparticuz/chromium` carry Chromium 67 to 121. Four bugs fixed in 0.8.6 b4
+  passed every test here and showed only there.
 - **`dist/` is shared** by the two builds and emptied by each; `npm test`
   leaves the webOS 22+ bundle there.
 - **The code map misses indirect calls** (`ACTIONS[name].run(video)`,
@@ -123,7 +129,8 @@ one gets a rule there.
   `docs/CODEMAP.md`, `docs/codemap/` and `docs/codemap.json` are generated:
   edit the source comments, not those files.
 - **Non-ASCII in source** is written as `\uXXXX` escapes (the emoji classes,
-  the sentinels), never as literal characters: several are invisible.
+  the sentinels), never as literal characters: several are invisible, and lint
+  rejects those.
 - **A rewrite of the JSON text keeps every string the same length** in UTF-16
   units: attributed text (descriptions, comments) places its links by
   `startIndex`/`length` into the string. `math-letters.js` pads with a

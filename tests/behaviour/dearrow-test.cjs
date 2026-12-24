@@ -10,7 +10,11 @@
  * frame standing in, a known video rewritten inside the parse, the Blank and
  * Original fallbacks, a settings change deciding again, and DeArrow switched
  * off in the panel putting back exactly what it replaced, on screen and in
- * the stored responses. Title formatting is in the webOS 22+ build only.
+ * the stored responses. What did not work is asked again (a lookup that failed,
+ * a frame the server had not rendered), an image that never settles does not
+ * hold up the rest, a playlist or a mix keeps its own name, and the lockup
+ * tiles of the search results are DeArrow's too. Title formatting is in the
+ * webOS 22+ build only.
  *
  * Run: node tests/behaviour/dearrow-test.cjs [bundle] [legacy|modern]
  */
@@ -60,6 +64,22 @@ function tile(id, title) {
   };
 }
 
+/** The newer kind of video tile (search results, some rows on webOS 25). */
+function lockup(id, title) {
+  return {
+    lockupViewModel: {
+      contentId: id,
+      contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+      contentImage: {
+        thumbnailViewModel: {
+          image: { sources: [{ url: `https://i.ytimg.com/vi/${id}/hq720.jpg?sqp=x` }] }
+        }
+      },
+      metadata: { lockupMetadataViewModel: { title: { content: title } } }
+    }
+  };
+}
+
 /** A response with `tiles`, padded past the parse hook's size gate. */
 const response = (tiles) =>
   JSON.stringify({ responseContext: {}, contents: tiles, padding: 'x'.repeat(600) });
@@ -68,9 +88,13 @@ const response = (tiles) =>
  * A browse page with DeArrow on (plus `cfg`), the branding API stubbed, images that load (submitted
  * frames, YouTube's) or not (random frames still rendering: the server's 204), and a canvas that
  * records the downscale and hands back a data URL naming its source, as long as a real one of that
- * size; with `blob`, a canvas with toBlob (webOS 5 and later) and blob URLs.
+ * size; with `blob`, a canvas with toBlob (webOS 4 and later) and blob URLs. `more` changes what the
+ * network does and is read on every request: `offline` fails every lookup, `status` answers them with
+ * it, `image(url)` gives an image's fate ('hang', 'fail', 'grey': YouTube's placeholder for a frame a
+ * video has not) or nothing; `timers` is createPage's.
  */
-function boot(cfg, blob) {
+function boot(cfg, blob, more) {
+  const net = more || {};
   const fetched = [];
   const images = [];
   const draws = [];
@@ -78,9 +102,12 @@ function boot(cfg, blob) {
   const blobs = { made: [], revoked: [] };
   const page = createPage({
     config: Object.assign({ enableDeArrow: true, dearrowTitleFormatting: 'disable' }, cfg),
+    timers: net.timers,
     setup(win) {
       win.fetch = (url) => {
         fetched.push(String(url));
+        if (net.offline) return Promise.reject(new TypeError('Failed to fetch'));
+        if (net.status) return Promise.resolve({ ok: false, status: net.status });
         const id = /videoID=([\w-]{11})/.exec(url)?.[1];
         const body = BRANDING[id] || {
           titles: [],
@@ -104,7 +131,17 @@ function boot(cfg, blob) {
           // DeArrow serves 1280x720 frames, YouTube's hq1 to hq3 are 480x360 (4:3).
           this.naturalWidth = ytimg ? 480 : 1280;
           this.naturalHeight = ytimg ? 360 : 720;
-          setTimeout(() => (ok ? this.onload && this.onload() : this.onerror && this.onerror()), 0);
+          const fate = net.image && net.image(url);
+          if (fate === 'hang') return;
+          if (fate === 'grey') {
+            this.naturalWidth = 120;
+            this.naturalHeight = 90;
+          }
+          const loads = fate === 'fail' ? false : ok || fate === 'load';
+          setTimeout(
+            () => (loads ? this.onload && this.onload() : this.onerror && this.onerror()),
+            0
+          );
         }
       };
       win.HTMLCanvasElement.prototype.getContext = function () {
@@ -129,7 +166,7 @@ function boot(cfg, blob) {
         };
         win.URL.revokeObjectURL = (url) => blobs.revoked.push(url);
       } else {
-        // No toBlob, as on webOS 3 and 4: the data URL path, which names its source here,
+        // No toBlob, as on webOS 3: the data URL path, which names its source here,
         // as long as a real JPEG data URL of that size (about 0.3 characters a pixel).
         win.HTMLCanvasElement.prototype.toBlob = undefined;
         win.HTMLCanvasElement.prototype.toDataURL = function () {
@@ -146,8 +183,26 @@ function boot(cfg, blob) {
 function render(win, data) {
   const app = win.document.querySelector('ytlr-app');
   for (const item of data.contents) {
+    const lv = item.lockupViewModel;
+    if (lv) {
+      const el = win.document.createElement('yt-lockup-view-model');
+      el.setAttribute('data-test-id', lv.contentId);
+      el.innerHTML =
+        '<thumbnail></thumbnail><yt-lockup-metadata-view-model>' +
+        '<yt-core-attributed-string></yt-core-attributed-string></yt-lockup-metadata-view-model>';
+      // Created, as the TV app does: the HTML parser would read <image> as <img>.
+      const image = win.document.createElement('image');
+      image.style.backgroundImage = `url("${lv.contentImage.thumbnailViewModel.image.sources[0].url}")`;
+      el.firstChild.appendChild(image);
+      el.querySelector('yt-core-attributed-string').textContent =
+        lv.metadata.lockupMetadataViewModel.title.content;
+      app.appendChild(el);
+      continue;
+    }
     const tr = item.tileRenderer;
     const el = win.document.createElement('ytlr-tile-renderer');
+    // What the TV's renderer keeps on the element: the data the tile is drawn from.
+    el.__instance = { props: { data: tr } };
     el.setAttribute('data-test-id', tr.contentId);
     el.innerHTML =
       '<ytlr-thumbnail-details></ytlr-thumbnail-details>' +
@@ -162,11 +217,11 @@ function render(win, data) {
 
 /** What a rendered tile shows: its title, its thumbnail (decoded), and whether that is a small copy. */
 function shown(win, id) {
-  const el = win.document.querySelector(`ytlr-tile-renderer[data-test-id="${id}"]`);
-  const thumb = el && el.querySelector('ytlr-thumbnail-details').style.backgroundImage;
+  const el = win.document.querySelector(`[data-test-id="${id}"]`);
+  const thumb = el && el.querySelector('ytlr-thumbnail-details, image').style.backgroundImage;
   return (
     el && {
-      title: el.querySelector('yt-formatted-string').textContent,
+      title: el.querySelector('yt-formatted-string, yt-core-attributed-string').textContent,
       thumb: thumb && decodeURIComponent(thumb),
       small: !!thumb && thumb.indexOf('SMALL#') !== -1
     }
@@ -213,7 +268,7 @@ function shown(win, id) {
   );
   t('as a small copy, not the 1280x720 frame', a && a.small, a && a.thumb);
   t(
-    "as data URLs (webOS 3 and 4) every copy is hqdefault's size (480x270)",
+    "as data URLs (webOS 3) every copy is hqdefault's size (480x270)",
     draws.length > 0 &&
       draws.every((d) => d.w === 480 && d.h === 270 && d.args[6] === 480 && d.args[7] === 270),
     JSON.stringify(draws.slice(0, 2).map((d) => [d.w, d.h]))
@@ -393,10 +448,12 @@ function shown(win, id) {
       2000
     );
     const blank = shown(p.win, 'downvoted01');
+    // Named in the media type: Chromium before 72 (webOS 3 to 5) takes a
+    // #fragment for a part of the image, which then does not load.
     t(
-      'Blank: a transparent pixel that still names the video',
-      blank.thumb.indexOf('data:image/gif') !== -1 &&
-        blank.thumb.indexOf('videoID=downvoted01') !== -1,
+      'Blank: a transparent pixel that still names the video, in its media type',
+      blank.thumb.indexOf('data:image/gif;videoID=downvoted01;base64,') !== -1 &&
+        blank.thumb.indexOf('#') === -1,
       blank.thumb
     );
     // A settings change decides again, with the answer already fetched:
@@ -607,7 +664,160 @@ function shown(win, id) {
     );
   }
 
-  // ---- data URLs (no toBlob, webOS 3/4): 4 MB of them, then everything starts over ---------
+  // ---- what failed is asked again ---------------------------------------------------------
+  {
+    const timers = { scale: 100, from: 5000 };
+    for (const [label, net] of [
+      ['offline', { offline: true, timers }],
+      ['a server error', { status: 500, timers }]
+    ]) {
+      const p = boot({}, false, net);
+      await wait(50);
+      render(p.win, p.win.JSON.parse(response([tile('custom00001', 'Clickbait')])));
+      await waitFor(() => p.fetched.length === 1, 1000);
+      await wait(30);
+      t(
+        `${label}: the title stays as YouTube has it`,
+        shown(p.win, 'custom00001').title === 'Clickbait'
+      );
+      net.offline = false;
+      net.status = 0;
+      await waitFor(() => shown(p.win, 'custom00001').small, 3000);
+      const s = shown(p.win, 'custom00001');
+      t(
+        `${label}: asked again a while later, with no new response, title and thumbnail come`,
+        s.title === 'the iPhone review' && s.small && p.fetched.length === 2,
+        `${p.fetched.length} request(s) ${JSON.stringify(s)}`
+      );
+    }
+    const down = boot({}, false, { offline: true, timers });
+    await wait(50);
+    render(down.win, down.win.JSON.parse(response([tile('custom00001', 'Clickbait')])));
+    await waitFor(() => down.fetched.length === 4, 6000);
+    await wait(300);
+    t(
+      'a server that stays away is left alone after three more tries',
+      down.fetched.length === 4,
+      String(down.fetched.length)
+    );
+  }
+  {
+    // A submitted frame the server has not rendered yet: 204, an image error.
+    let ready = false;
+    const p = boot({}, false, {
+      timers: { scale: 100, from: 5000 },
+      image: (url) => (/time=12\.5/.test(url) && !ready ? 'fail' : null)
+    });
+    await wait(50);
+    render(p.win, p.win.JSON.parse(response([tile('custom00001', 'Clickbait')])));
+    await waitFor(() => shown(p.win, 'custom00001').title === 'the iPhone review', 2000);
+    await waitFor(() => p.images.length > 0, 1000);
+    t(
+      "a submitted thumbnail not rendered yet: YouTube's stays meanwhile",
+      shown(p.win, 'custom00001').thumb.indexOf('/vi/custom00001/hqdefault.jpg') !== -1,
+      shown(p.win, 'custom00001').thumb
+    );
+    ready = true;
+    await waitFor(() => shown(p.win, 'custom00001').small, 3000);
+    t('and it comes once the server has it', shown(p.win, 'custom00001').small, p.images.join(' '));
+  }
+  {
+    // Four images that never settle, one per lookup that can run at a time.
+    const p = boot({ dearrowThumbnailFallback: 'start' }, false, {
+      timers: { scale: 100, from: 5000 },
+      image: (url) => (/hang/.test(url) ? 'hang' : null)
+    });
+    await wait(50);
+    const four = Array.from({ length: 4 }, (_, i) => tile('hang000000' + i, 'Hang ' + i));
+    render(p.win, p.win.JSON.parse(response([...four, tile('custom00001', 'Clickbait')])));
+    await waitFor(() => shown(p.win, 'custom00001').small, 3000);
+    t(
+      'images that never load do not hold up the videos behind them',
+      shown(p.win, 'custom00001').small &&
+        shown(p.win, 'custom00001').title === 'the iPhone review',
+      JSON.stringify(shown(p.win, 'custom00001'))
+    );
+  }
+  {
+    const p = boot({ dearrowThumbnailFallback: 'start' }, false, {
+      image: (url) => (/i\.ytimg\.com/.test(url) ? 'grey' : null)
+    });
+    await wait(50);
+    render(p.win, p.win.JSON.parse(response([tile('norandom001', 'Live now')])));
+    await waitFor(() => p.images.length > 0, 1000);
+    await wait(400);
+    t(
+      "a video without a start frame (a live stream) keeps YouTube's thumbnail, not the grey placeholder",
+      shown(p.win, 'norandom001').thumb.indexOf('/vi/norandom001/hqdefault.jpg') !== -1,
+      shown(p.win, 'norandom001').thumb
+    );
+  }
+
+  // ---- a playlist or a mix, drawn with the thumbnail of one of its videos ------------------
+  {
+    const p = boot({});
+    await wait(50);
+    const mix = tile('RDcustom00001', 'Mix - my phone songs');
+    mix.tileRenderer.contentType = 'TILE_CONTENT_TYPE_PLAYLIST';
+    mix.tileRenderer.header.tileHeaderRenderer.thumbnail.thumbnails[0].url =
+      'https://i.ytimg.com/vi/custom00001/hqdefault.jpg';
+    render(p.win, p.win.JSON.parse(response([tile('custom00001', 'Clickbait'), mix])));
+    await waitFor(() => shown(p.win, 'custom00001').small, 2000);
+    await wait(400);
+    const m = shown(p.win, 'RDcustom00001');
+    t(
+      'a mix with the thumbnail of a known video keeps its own name and picture',
+      m.title === 'Mix - my phone songs' && !m.small,
+      JSON.stringify(m)
+    );
+  }
+
+  // ---- the lockup tiles of the search results --------------------------------------------
+  {
+    const p = boot({});
+    await wait(50);
+    const text2 = response([lockup('custom00001', 'Clickbait'), lockup('norandom001', 'Plain')]);
+    const stored = p.win.JSON.parse(text2);
+    render(p.win, stored);
+    await waitFor(() => shown(p.win, 'custom00001').small, 2000);
+    await wait(400);
+    const s = shown(p.win, 'custom00001');
+    t(
+      'a lockup on screen gets the crowdsourced title and thumbnail',
+      s.title === 'the iPhone review' && s.small,
+      JSON.stringify(s)
+    );
+    const v = stored.contents[0].lockupViewModel;
+    t(
+      'and so does the response it was drawn from',
+      v.metadata.lockupMetadataViewModel.title.content === 'the iPhone review' &&
+        v.contentImage.thumbnailViewModel.image.sources[0].url.indexOf('SMALL#') !== -1,
+      JSON.stringify(v).slice(0, 200)
+    );
+    const again2 = p.win.JSON.parse(text2).contents[0].lockupViewModel;
+    t(
+      'a known one is rewritten inside JSON.parse',
+      again2.metadata.lockupMetadataViewModel.title.content === 'the iPhone review'
+    );
+    press(p.win, KEYS.GREEN, p.win.document.body);
+    for (let i = 0; i < 20; i++) p.pump();
+    Array.from(p.win.document.querySelectorAll('.ytaf-tab-btn'))
+      .find((x) => x.textContent === 'DeArrow')
+      .click();
+    p.win.document.querySelector('#ytaf-page-dearrow input[type="checkbox"]').click();
+    await wait(400);
+    const off2 = shown(p.win, 'custom00001');
+    t(
+      "switched off: YouTube's title and thumbnail are back, on screen and in the response",
+      off2.title === 'Clickbait' &&
+        off2.thumb.indexOf('/vi/custom00001/hq720.jpg') !== -1 &&
+        v.metadata.lockupMetadataViewModel.title.content === 'Clickbait' &&
+        v.contentImage.thumbnailViewModel.image.sources[0].url.indexOf('/hq720.jpg') !== -1,
+      JSON.stringify(off2)
+    );
+  }
+
+  // ---- data URLs (no toBlob, webOS 3): 4 MB of them, then everything starts over ---------
   {
     const p = boot({ dearrowThumbnailFallback: 'start' });
     await wait(50);
@@ -630,9 +840,17 @@ function shown(win, id) {
       "and the response's own video is looked up as new",
       p.fetched.some((u) => u.indexOf('custom00001') !== -1)
     );
+    // The tiles on screen are named by no later response: they are decided again.
+    const asked = p.fetched.filter((u) => u.indexOf('many0000000') !== -1).length;
+    await waitFor(() => shown(p.win, 'many0000000').small, 5000);
+    t(
+      'and what is on screen gets its DeArrow thumbnail back, from the answer already there',
+      shown(p.win, 'many0000000').small && asked === 1,
+      `${asked} request(s) ${shown(p.win, 'many0000000').thumb.slice(0, 60)}`
+    );
   }
 
-  // ---- the copies' size follows Max Thumbnail Quality (blobs, webOS 5 and later) ----------
+  // ---- the copies' size follows Max Thumbnail Quality (blobs, webOS 4 and later) ----------
   {
     /** The sizes drawn for a submitted 1280x720 frame and a 480x360 hq1 under `cfg`. */
     const sizes = async (cfg) => {
@@ -741,6 +959,23 @@ function shown(win, id) {
       'Title Case on a title in fancy letters: formatted as the same title in plain ones',
       shown(p.win, 'norandom001').title === 'How I Built a Pc',
       JSON.stringify(shown(p.win, 'norandom001').title)
+    );
+  }
+  // Remove emojis: the extension's expression takes twice as long with every joined emoji more in
+  // a row (26 of these: ten seconds on a PC); it must not hold the TV up.
+  if (modern) {
+    const p = boot({ dearrowCleanEmojis: true, dearrowThumbnailFallback: 'original' });
+    await wait(50);
+    const title = 'Best grills ' + '\u2764\uFE0F\u200D\u{1F525}'.repeat(26);
+    const data = p.win.JSON.parse(response([tile('norandom001', title)]));
+    render(p.win, data);
+    const start = Date.now();
+    await waitFor(() => shown(p.win, 'norandom001').title !== title, 2000);
+    const took = Date.now() - start;
+    t(
+      'a long row of joined emojis is taken out of a title, without a freeze',
+      shown(p.win, 'norandom001').title === 'Best grills' && took < 3000,
+      `${took} ms ${shown(p.win, 'norandom001').title}`
     );
   }
   if (modern) {

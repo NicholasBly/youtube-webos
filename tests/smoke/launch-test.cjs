@@ -20,7 +20,10 @@ const modern = process.argv[3] === 'modern';
 // the downgrade; the URL grammar itself is tests/unit/core-launch-test.cjs.
 const cases = [
   [{}, ['env_forceFullAnimation=1', 'env_enableWebSpeech=1', 'env_enableVoice=1']],
-  [{ contentTarget: 'https://www.youtube.com/tv?v=abc&t=5' }, ['v=abc', 't=5']],
+  [
+    { contentTarget: 'https://www.youtube.com/tv?v=v=abc&t=5' },
+    ['?v=abc&', 't=5', 'env_enableVoice=1']
+  ],
   [
     { contentTarget: { intent: 'PlayContent', intentParam: 'lofi beats' } },
     ['inApp=true', 'vs=9', 'va=play', 'launch=voice', 'vq=lofi+beats']

@@ -24,12 +24,13 @@ const log = createLogger('Config');
 
 const changeListeners = new Map();
 
-/** The stored settings as an object, or null when there are none or they do not parse. */
+/**
+ * The stored settings as an object, or null when there are none, they do not parse or the storage
+ * may not be read: every module reads its settings from here, so none of that may throw.
+ */
 function loadStoredConfig() {
-  const storage = window.localStorage.getItem(CONFIG_KEY);
-  if (storage === null) return null;
   try {
-    return JSON.parse(storage);
+    return JSON.parse(window.localStorage.getItem(CONFIG_KEY));
   } catch {
     return null;
   }
@@ -78,8 +79,8 @@ function writeNow() {
   }
 }
 /**
- * Writes a pending debounced change at once (on beforeunload and pagehide), so leaving the app does
- * not lose it.
+ * Writes a pending debounced change at once (on beforeunload and pagehide, and in the background),
+ * so leaving the app does not lose it.
  */
 const flushPendingWrite = () => {
   if (pendingWriteTimer !== null) {
@@ -93,6 +94,10 @@ const scheduleWrite = () => {
 };
 window.addEventListener('beforeunload', flushPendingWrite);
 window.addEventListener('pagehide', flushPendingWrite);
+// webOS can close an app in the background without a pagehide.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) flushPendingWrite();
+});
 
 /** Whether this build has a setting called `key`. */
 function configExists(key) {

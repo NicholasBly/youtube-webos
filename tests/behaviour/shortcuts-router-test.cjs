@@ -1,8 +1,10 @@
 /**
  * The shortcut router against the built legacy bundle, every action through a
- * real key press on the body: the subtitles toggle through the player API or,
- * without an answer from it, the captions button; the comments, description
- * and save buttons (a click when the panel is closed, Back when it is up, the
+ * real key press on the body: the subtitles toggle through the player API (its
+ * own choice of a track, else one in the TV's language) or, without an answer
+ * from it, the captions button; the comments, description
+ * and save buttons (found by what they do in any UI language, else by label
+ * and class; a click when the panel is closed, Back when it is up, the
  * YouTube component's own onSelect() called as well, its failure reported),
  * the description button by its fallback selector, the live chat, the soft
  * reload on a browse page, the SponsorBlock
@@ -151,6 +153,59 @@ function fakePlayer(d) {
     );
   }
 
+  // ---- toggle_subs: which of many tracks (a TED talk lists 60, Afrikaans first) ----------------
+  {
+    const TRACKS = [
+      { languageCode: 'af', languageName: 'Afrikaans', vss_id: '.af' },
+      { languageCode: 'de', languageName: 'German', vss_id: '.de' },
+      { languageCode: 'en', languageName: 'English (auto-generated)', vss_id: 'a.en', kind: 'asr' },
+      { languageCode: 'en', languageName: 'English', vss_id: '.en' }
+    ];
+    /** A player with those tracks; `more` changes it. */
+    const playerWith = (d, more) => {
+      const state = fakePlayer(d);
+      const el = d.getElementById('ytlr-player__player-container-player');
+      const getOption = el.getOption;
+      el.getOption = (module, key) => (key === 'tracklist' ? TRACKS : getOption(module, key));
+      Object.assign(el, more && more(state));
+      return state;
+    };
+    {
+      const { d, press, toasts } = boot();
+      const player = playerWith(d, (state) => ({
+        toggleSubtitlesOn: () => {
+          state.track = TRACKS[1];
+        }
+      }));
+      press(DIGIT(1));
+      t(
+        "the player's own choice goes first, as with its captions button",
+        player.track === TRACKS[1] && toasts().some((m) => m === 'Subtitles: ON (German)'),
+        toasts().join(' | ')
+      );
+    }
+    for (const [label, more] of [
+      ['a player that cannot choose', null],
+      [
+        'a player still starting, which throws',
+        () => ({
+          toggleSubtitlesOn: () => {
+            throw new Error('not ready');
+          }
+        })
+      ]
+    ]) {
+      const { d, press, toasts } = boot();
+      const player = playerWith(d, more);
+      press(DIGIT(1));
+      t(
+        `${label}: the track in the TV's language, written before generated, not the first`,
+        player.track === TRACKS[3] && toasts().some((m) => m === 'Subtitles: ON (English)'),
+        toasts().join(' | ')
+      );
+    }
+  }
+
   // ---- toggle_subs on a video without captions ----------------------------------------
   {
     const { d, press, toasts } = boot();
@@ -296,6 +351,50 @@ function fakePlayer(d) {
       'a label that does not read "Description": the fallback selector finds the button',
       clicks.description === 1,
       `clicks ${clicks.description}`
+    );
+  }
+
+  // ---- the three buttons in another language: found by what they do ----------------------
+  {
+    const { d, press, toasts } = boot();
+    for (const id of ['comments', 'description', 'save']) d.getElementById(id).remove();
+    const pressed = [];
+    const row = d.createElement('ytlr-player-actions-container');
+    /** A button under the player, as YouTube's renderer keeps its data on it. */
+    const add = (label, data) => {
+      const renderer = d.createElement('ytlr-button-renderer');
+      renderer.__instance = { props: { data } };
+      const button = d.createElement('yt-button-container');
+      button.setAttribute('aria-label', label);
+      button.addEventListener('click', () => pressed.push(label));
+      renderer.appendChild(button);
+      row.appendChild(renderer);
+    };
+    const opens = (targetId) => ({
+      command: { changeEngagementPanelVisibilityAction: { targetId } }
+    });
+    // Hungarian, as webOS 25 draws the row; no selector knows a label or a class of it.
+    add('Tetszik', { icon: { iconType: 'LIKE' } });
+    add('Leírás', opens('video-description-ep-identifier'));
+    add('Megjegyzések', { icon: { iconType: 'COMMENT' } });
+    add('Mentés', { icon: { iconType: 'BOOKMARK_BORDER' } });
+    row.appendChild(d.createElement('ytlr-button-renderer'));
+    d.querySelector('ytlr-app').appendChild(row);
+    for (const digit of [4, 6, 7]) {
+      press(DIGIT(digit));
+      await wait(150);
+    }
+    t(
+      'comments, description and save work with YouTube in another language',
+      pressed.join() === 'Megjegyzések,Leírás,Mentés',
+      pressed.join() + ' / ' + toasts().join(' | ')
+    );
+    row.children[2].__instance.props.data = opens('comment-item-section');
+    press(DIGIT(4));
+    t(
+      'the comments also by the panel their button opens',
+      pressed[3] === 'Megjegyzések',
+      pressed.join()
     );
   }
 

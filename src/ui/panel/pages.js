@@ -203,8 +203,8 @@ export function buildShortcutsPage() {
 // --- Page 5: UI Tweaks ---
 /**
  * The UI Tweaks page: shelf opacity, previews (and Fix Black Tile Previews on webOS 22 and newer),
- * titles, rows ahead, Liquid Glass, the theme, the emoji fix on webOS 3/4, and playback speed where
- * the TV can (webOS 23 and newer).
+ * titles and the boxes behind them, rows ahead, Liquid Glass, the theme, the emoji fix on webOS 3/4,
+ * and playback speed where the TV can (webOS 23 and newer).
  */
 export function buildUITweaksPage() {
   const pageUITweaks = createElement('div', {
@@ -229,6 +229,7 @@ export function buildUITweaksPage() {
   playerUITweaks.push(
     createConfigCheckbox('fixMultilineTitles'),
     createConfigCheckbox('fixSearchFont'),
+    createConfigCheckbox('removeLowMemoryStyle'),
     // Here rather than on the Main page, which is as tall as 1080p allows.
     createConfigCheckbox('enableRowsAhead'),
     helpLine(

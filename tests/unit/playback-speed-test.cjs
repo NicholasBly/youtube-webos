@@ -8,7 +8,9 @@
  * the 1080p cap and its flag, the position put back once the reloaded video
  * plays, the setting turned off going back to 1x at once), and the engine's
  * building blocks the reload relies on (the time map, the MP4 timescale and
- * WebM TimecodeScale rewrites, the WSOLA stretch's output length).
+ * WebM TimecodeScale rewrites, a WebM frame's length with them, the parsers on
+ * a piece from the middle of a fragment, the WSOLA stretch's output length, the
+ * audio engine's decoded sound and the audio buffer's update events).
  *
  * Run: node tests/unit/playback-speed-test.cjs
  */
@@ -339,6 +341,62 @@ function fakePlayer() {
     500000
   );
 
+  // YouTube's VP9 also says how long a frame lasts (DefaultDuration, in ns): with frames further
+  // apart than that, slowed down, the browser sees gaps between them and the video stops.
+  const frameNs = (ns, bytes) => {
+    const b = Buffer.alloc(bytes);
+    b.writeUIntBE(ns, 0, bytes);
+    return b;
+  };
+  const vp9 = (ns, bytes) =>
+    new Uint8Array(
+      el(
+        [0x18, 0x53, 0x80, 0x67],
+        Buffer.concat([
+          el([0x15, 0x49, 0xa9, 0x66], el([0x2a, 0xd7, 0xb1], tc)),
+          el(
+            [0x16, 0x54, 0xae, 0x6b],
+            el(
+              [0xae],
+              Buffer.concat([
+                el([0xd7], Buffer.from([1])),
+                el([0x23, 0xe3, 0x83], frameNs(ns, bytes))
+              ])
+            )
+          )
+        ])
+      )
+    );
+  const at = (u8, from, bytes) => Buffer.from(u8).readUIntBE(from, bytes);
+  const slow = vp9(33366667, 4);
+  const slowed = get('rewriteTimecodeScale')(slow, 0.5).data;
+  eq('WebM at 0.5x: a frame lasts twice as long too', at(slowed, slow.length - 4, 4), 66733334);
+  const tight = vp9(16683333, 3);
+  const noRoom = get('rewriteTimecodeScale')(tight, 0.5).data;
+  t(
+    'a length with no room for that is taken out (a Void element of the same size)',
+    noRoom.length === tight.length && noRoom[tight.length - 7] === 0xec,
+    Buffer.from(noRoom).toString('hex')
+  );
+  eq('the header given is left as it was', at(slow, slow.length - 4, 4), 33366667);
+
+  // Bytes from the middle of a fragment can read as a size no buffer has.
+  const wild = new Uint8Array(24).fill(0xff);
+  wild.set([0, 0, 0, 1], 0);
+  let boxes = null;
+  let vint = 'threw';
+  try {
+    boxes = get('parseBoxes')(wild, 0, wild.length);
+    vint = get('readVint')(new Uint8Array([0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xfe]), 0);
+  } catch {
+    /* the checks below fail */
+  }
+  t(
+    'MP4: a box of an impossible size reads as one cut short',
+    !!boxes && boxes.length === 1 && boxes[0].truncated === true
+  );
+  t('WebM: a number past any size reads as none', vint === null, String(vint));
+
   // WSOLA: a second of a tone at 2x comes out as about half a second, the pitch kept by design.
   const Wsola = get('WsolaStretcher');
   const rate = 48000;
@@ -359,4 +417,132 @@ function fakePlayer() {
   );
 }
 
-report.finish();
+// ---- the audio engine: what it decoded, a seek, a check that fails late ---------------------
+{
+  const { get } = load();
+  const checks = [];
+  class Decoder {
+    static isConfigSupported() {
+      return new Promise((resolve, reject) => checks.push({ resolve, reject }));
+    }
+    constructor() {
+      this.state = 'unconfigured';
+    }
+    configure() {
+      this.state = 'configured';
+    }
+    reset() {
+      this.state = 'unconfigured';
+    }
+    close() {
+      this.state = 'closed';
+    }
+  }
+  const node = () => ({ gain: { value: 1 }, connect() {} });
+  const win = {
+    AudioDecoder: Decoder,
+    AudioContext: class {
+      constructor() {
+        this.currentTime = 0;
+        this.sampleRate = 48000;
+      }
+      createGain() {
+        return node();
+      }
+    },
+    setInterval: () => 1,
+    clearInterval() {}
+  };
+  const errors = [];
+  const make = () => new (get('AudioEngine'))({ win, speed: 1.5, onError: (e) => errors.push(e) });
+
+  /** What a decoder hands over: 3 samples of 2 channels; `format` as the engine decoded them. */
+  const decoded = (format) => ({
+    timestamp: 0,
+    sampleRate: 48000,
+    numberOfFrames: 3,
+    numberOfChannels: 2,
+    format,
+    copyTo(to, { planeIndex, format: wanted }) {
+      if (format === 'f32') {
+        // Chrome 94 (webOS 23) converts nothing.
+        if (wanted === 'f32-planar') throw new Error('NotSupportedError');
+        to.set([1, -1, 2, -2, 3, -3]);
+        return;
+      }
+      to.set(planeIndex ? [-1, -2, -3] : [1, 2, 3]);
+    },
+    close() {}
+  });
+  const channels = (engine) => JSON.stringify(engine.pcm[0]?.ch.map((c) => Array.from(c)));
+  for (const format of ['f32-planar', 'f32']) {
+    const engine = make();
+    let error = null;
+    try {
+      engine.onAudioData(decoded(format));
+    } catch (e) {
+      error = e;
+    }
+    t(
+      `sound decoded as ${format} is taken as its two channels`,
+      channels(engine) === '[[1,2,3],[-1,-2,-3]]',
+      error ? error.message : channels(engine)
+    );
+  }
+
+  const listeners = {};
+  const engine = make();
+  engine.attachVideo({
+    currentTime: 0,
+    paused: true,
+    addEventListener: (type, fn) => {
+      listeners[type] = fn;
+    }
+  });
+  engine.onAudioData(decoded('f32-planar'));
+  listeners.seeking();
+  t('a seek drops the decoded sound, which is decoded again there', engine.pcm.length === 0);
+
+  const config = (codec) => ({ codec, sampleRate: 48000, numberOfChannels: 2 });
+  engine.configure(config('opus'));
+  engine.configure(config('mp4a.40.2'));
+  checks[0].reject(new Error('late'));
+  checks[1].resolve({ supported: true });
+  setTimeout(() => {
+    t(
+      'a check that fails late, for a configuration replaced since, is no error',
+      errors.length === 0 && !!engine.decoder,
+      errors.map((e) => e.message).join()
+    );
+
+    // ---- the audio buffer that stands in for YouTube's: its events as a real one's ----
+    const events = [];
+    const hooked = {
+      MediaSource: class {
+        addSourceBuffer() {}
+      },
+      URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} },
+      HTMLMediaElement: class {},
+      EventTarget: EventTarget,
+      Event: Event
+    };
+    get('installMseHook')(hooked, {
+      getSpeed: () => 1.5,
+      createAudioSink: () => ({ configure() {}, push() {} }),
+      onError() {}
+    });
+    const buffer = new hooked.MediaSource().addSourceBuffer('audio/webm; codecs="opus"');
+    for (const type of ['updatestart', 'update', 'updateend']) {
+      buffer.addEventListener(type, () => events.push(type + ':' + buffer.updating));
+    }
+    buffer.appendBuffer(new Uint8Array([0]));
+    setTimeout(() => {
+      t(
+        "the audio buffer is ready for the next append by 'update', as a real one is",
+        events.join() === 'updatestart:true,update:false,updateend:false',
+        events.join()
+      );
+      report.finish();
+    }, 0);
+  }, 0);
+}

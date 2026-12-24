@@ -3,7 +3,8 @@
  * sandbox with the timers and the clock in the test's hands: the poll for the
  * hook target backs off from 16 ms to 1 s, every caller shares it, it gives up
  * after 30 s on the monotonic clock (a wall clock set back does not stretch
- * it), and the next getInstance() polls again. The hook in the bundle
+ * it), an entry that is not ready does not end it, and the next getInstance()
+ * polls again. The hook in the bundle
  * is tests/behaviour/hooks-and-fixes-test.cjs.
  *
  * Run: node tests/unit/resolve-command-test.cjs
@@ -72,6 +73,35 @@ const t = report.check;
     outcome && (outcome.e ? outcome.e.message : 'resolved')
   );
 
+  // ---- a singleton of YouTube's that is not made yet, and one that may not be asked ----
+  {
+    const NotYet = function () {};
+    NotYet.instance = null;
+    win._yttv.NotYet = NotYet;
+    Object.defineProperty(win._yttv, 'Touchy', {
+      enumerable: true,
+      configurable: true,
+      get() {
+        throw new Error('do not look');
+      }
+    });
+    let failure = null;
+    Registry.getInstance().then(null, (e) => (failure = e));
+    await flush();
+    t(
+      'a class whose instance is still null, or a getter that throws, does not end the search',
+      failure === null && timers.length === 1,
+      failure ? failure.message : `${timers.length} timer(s)`
+    );
+    let threw = null;
+    try {
+      for (let i = 0; i < 3; i++) step();
+    } catch (e) {
+      threw = e;
+    }
+    t('nor does it stop the poll', !threw && timers.length === 1, threw && threw.message);
+  }
+
   // ---- a target that appears later ----
   const calls = [];
   const instance = {
@@ -85,6 +115,7 @@ const t = report.check;
   win._yttv.Target = Target;
   const again = Registry.getInstance();
   t('the next getInstance() polls again rather than keep the failure', again !== first);
+  while (timers.length) step();
   const registry = await again;
   t(
     'and finds the target that appeared since: its resolveCommand is hooked',
@@ -92,6 +123,13 @@ const t = report.check;
     String(calls.length)
   );
   t('every later call gets the same registry', (await Registry.getInstance()) === registry);
+
+  // ---- dispatch: a command of our own ----
+  registry.setHook('signalAction', () => 'hooked');
+  t(
+    "dispatch() hands a command to YouTube's own resolver, past the hooks",
+    registry.dispatch({ signalAction: {} }) === 'original' && calls.length === 2
+  );
 
   report.finish();
 })();

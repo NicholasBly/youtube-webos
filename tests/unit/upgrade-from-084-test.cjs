@@ -52,6 +52,7 @@ const { sandbox, get } = loadSources(['text.js', 'config-options.js', 'config.js
   String,
   createLogger: () => ({ debug() {}, info() {}, warn() {}, error() {} }),
   localStorage: storage,
+  document: { addEventListener() {} },
   window: {
     localStorage: storage,
     addEventListener(type, fn) {

@@ -596,6 +596,31 @@ const goTo = async (win, id) => {
       io.observed === 2 && factoids(win) === 1,
       io.observed + ' observed, ' + factoids(win) + ' factoid(s)'
     );
+
+    // webOS 4 is Chrome 53: its entries have no isIntersecting (Chrome 58), only the ratio.
+    const old = boot(countingFetch(42, []), {
+      setup(w) {
+        const Real = w.IntersectionObserver;
+        w.IntersectionObserver = class extends Real {
+          constructor(callback, options) {
+            super((entries) => {
+              callback(entries.map(({ target, ratio }) => ({ target, intersectionRatio: ratio })));
+            }, options);
+          }
+        };
+      }
+    });
+    await waitFor(() => old.win.returnYouTubeDislike);
+    const oldPanel = openPanel(old.win).panel;
+    const report53 = old.io.callbacks[old.io.callbacks.length - 1];
+    report53([{ target: oldPanel, ratio: 0 }]);
+    t('webOS 4: an entry with no part of the panel on screen injects nothing', !factoid(old.win));
+    report53([{ target: oldPanel, ratio: 1 }]);
+    t(
+      'webOS 4: the factoid is injected once the ratio says the panel is on screen',
+      valueOf(old.win) === '42',
+      valueOf(old.win)
+    );
   } else {
     report.note('legacy: Chromium 38 has no IntersectionObserver, the on-screen branch is not run');
     const { win } = boot(countingFetch(42, []));

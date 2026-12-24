@@ -10,11 +10,11 @@ import { MATH_LETTERS_APPLY, plainMathLetters } from '../math-letters.js';
 import { IGNORE_ON_SHORTS } from './constants.js';
 import { detectResponseType } from '../../core/innertube.js';
 import { searchStats } from './search.js';
-import { stripTrackingParams } from './text-fixes.js';
+import { stripTrackingParams, loadOpenedPreviews } from './text-fixes.js';
 import { wrapEmojiInTree, mayNeedEmojiWork } from './emoji-wrap.js';
 import { applySchemaFilters } from './response-filters.js';
 import { applyFallbackFilters, removeBlockedNavEntries } from './fallback.js';
-import { cfgFlags, cfgFlagsNoEmoji, filterState } from './flags.js';
+import { cfgFlags, cfgFlagsNoEmoji, cfgFlagsEmojiOnly, filterState } from './flags.js';
 import { filterParsedResponse } from '../force-codec/hooks.js';
 import { fc } from '../force-codec/state.js';
 import { log } from './log.js';
@@ -69,9 +69,9 @@ function hookedParse(text, reviver) {
 }
 
 /**
- * Parses a large text (with tracking parameters blanked first when Tracking Block is on, and fancy
- * letters made plain on webOS 5+) and, when it is an InnerTube response, runs the filters on it in
- * place.
+ * Parses a large text (with tracking parameters blanked first when Tracking Block is on, the
+ * previews' own opening changed under Force Max Quality, and fancy letters made plain on webOS 5+)
+ * and, when it is an InnerTube response, runs the filters on it in place.
  */
 function parseAndFilter(text, reviver) {
   const textLength = text.length;
@@ -80,6 +80,7 @@ function parseAndFilter(text, reviver) {
   // stopped at a depth limit. The shape is not known yet, so every text past
   // the size gate is passed through; only InnerTube's carry the key.
   if (cfgFlags.enableTrackingBlock) text = stripTrackingParams(text);
+  if (cfgFlags.forceMaxQuality) text = loadOpenedPreviews(text);
   // Fancy letters, which no webOS 5+ font draws, as plain ones (math-letters.js).
   if (MATH_LETTERS_APPLY) text = plainMathLetters(text);
 
@@ -140,7 +141,15 @@ function filterResponse(data, textLength, flags, text) {
   // them are off. (The codec filter above has its own: fc.mode is the one
   // place that says whether it is on, the platform's refusal included.)
   if (!filterState.anyFilterEnabled) return;
-  if (isShortsPage() && responseType && IGNORE_ON_SHORTS.has(responseType)) return;
+  if (isShortsPage() && responseType && IGNORE_ON_SHORTS.has(responseType)) {
+    // The Shorts player needs these as sent, but their titles and comments
+    // still have emoji to wrap on webOS 3 and 4 (#74).
+    if (flags.enableLegacyEmojiFix) {
+      applySchemaFilters(data, responseType, cfgFlagsEmojiOnly);
+      wrapEmojiInFrameworkUpdates(data, flags);
+    }
+    return;
+  }
 
   // The content filters: nothing to run when only the tracking, thumbnail
   // or codec passes are on.

@@ -34,8 +34,9 @@ export function parseBoxes(u8, start, end) {
       }
       const hi = view.getUint32(i + 8);
       const lo = view.getUint32(i + 12);
-      if (hi > 0x1fffff) throw new Error('Size exceeds MAX_SAFE_INTEGER');
-      size = hi * 0x100000000 + lo;
+      // [ytaf] Past any number, and any buffer: bytes from the middle of a
+      // fragment, so a box cut short (below), where this threw.
+      size = hi > 0x1fffff ? Number.MAX_SAFE_INTEGER : hi * 0x100000000 + lo;
       headerSize = 16;
     } else if (size === 0) {
       size = end - i;
@@ -458,8 +459,9 @@ export function readVint(u8, start) {
     value = -1;
   }
 
-  if (value > Number.MAX_SAFE_INTEGER)
-    throw new Error('Vint exceeds MAX_SAFE_INTEGER');
+  // [ytaf] No WebM has one this big: bytes from the middle of a cluster, so no
+  // number, as for a cut one, where this threw.
+  if (value > Number.MAX_SAFE_INTEGER) return null;
 
   return { value, length };
 }
@@ -581,6 +583,37 @@ function encodeVint(val) {
   return buf;
 }
 
+// [ytaf] DefaultDuration, how long a frame lasts in ns whatever the
+// TimecodeScale (YouTube's VP9 has it), divided by the speed in place. Left as
+// it was, slowed frames are further apart than it says: gaps in the buffer,
+// where the video stopped at 0.5x and 0.25x. (foxi69's fork.)
+function scaleDefaultDuration(data, speed) {
+  const tracks = levelOne(data).find((e) => e.id === '16 54 AE 6B');
+  if (!tracks) return data;
+  for (const track of parseElements(data, tracks.dataStart, tracks.end)) {
+    if (track.id !== 'AE') continue;
+    const el = parseElements(data, track.dataStart, track.end).find(
+      (e) => e.id === '23 E3 83'
+    );
+    // Cut by the end of the append: its other bytes come as sent, so these stay too.
+    if (!el || el.truncated) continue;
+    let v = 0;
+    for (let i = 0; i < el.size; i++) v = v * 256 + data[el.dataStart + i];
+    v = Math.round(v / speed);
+    if (v >= 2 ** (8 * el.size)) {
+      // No room for it: a Void element instead, and the frames' own times decide.
+      data[el.start] = 0xec;
+      data[el.start + 1] = 0x80 | (el.headerSize + el.size - 2);
+      continue;
+    }
+    for (let i = el.size - 1; i >= 0; i--) {
+      data[el.dataStart + i] = v & 0xff;
+      v = Math.floor(v / 256);
+    }
+  }
+  return data;
+}
+
 export function rewriteTimecodeScale(u8, speed) {
   const ts = findTimecodeScale(u8);
   const original = ts ? ts.value : 1000000;
@@ -599,7 +632,7 @@ export function rewriteTimecodeScale(u8, speed) {
       v = Math.floor(v / 256);
     }
     return {
-      data,
+      data: scaleDefaultDuration(data, speed), // [ytaf]
       original,
       scaled,
       relativeError: Math.abs(scaled - original / speed) / (original / speed)
@@ -663,7 +696,7 @@ export function rewriteTimecodeScale(u8, speed) {
     data.set(u8.subarray(restStart), dest);
 
     return {
-      data,
+      data: scaleDefaultDuration(data, speed), // [ytaf]
       original,
       scaled,
       relativeError: Math.abs(scaled - original / speed) / (original / speed)

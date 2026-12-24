@@ -4,6 +4,102 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [0.8.6 build 4]
+
+A big round of bug fixes from a full check of the code, the open issues and @foxi69's fork. This test build hasn't been on a real TV yet, so please report how it runs on yours
+
+## Added
+
++ "Remove Black Text Boxes" (UI Tweaks, on by default): YouTube can switch a TV to a low-memory look with solid black boxes behind the player's title, channel and times. This brings the normal look back; YouTube's memory saving itself stays on. Thanks @Shantil-K (https://github.com/NicholasBly/youtube-webos/pull/216), with follow-ups from @foxi69
+
+## Fixed
+
+### Home screen, search and ads
+
++ The first home screen after starting the app could still show ads and Shorts, because YouTube asks for it before our script is in. It's filtered now too, and Home is loaded once more after switching accounts - https://github.com/NicholasBly/youtube-webos/issues/166. From @aktiwers' fix (webosbrew#488) and @foxi69
+
++ "Remove Shorts (Global)" and "Remove Live Videos (Global)" missed some tiles: Shorts in search results, a newer kind of live badge, the watch history page, and rows that load while you scroll
+
++ Ads: ad tiles and promoted shelves are removed as well, and the rows under the player are always filtered while Ad Blocking is on (before, only with the guest mode option on)
+
++ Search results: thumbnails were squashed between black bars until the sharper one loaded, or for good if the video has none
+
++ "Max Thumbnail Quality": when YouTube's image server was busy, a video could be remembered as "has no better thumbnail" for good. Only a real "not found" counts now
+
+### Previews
+
++ "Force Max Quality": a preview that opened its video by itself (after about 40 seconds) kept the preview's blurry quality for about 30 seconds. The video now loads at full quality right away, the same way as when you press OK, which means a short pause instead of the blur - https://github.com/NicholasBly/youtube-webos/issues/114 and https://github.com/NicholasBly/youtube-webos/issues/236. From @foxi69
+
++ "Fix Black Tile Previews" could blank the thumbnail of another row, or make the OLED black overlay see-through, while a preview played
+
+### DeArrow
+
++ webOS 3: DeArrow's thumbnails showed as empty tiles
+
++ A lookup or thumbnail that failed (no network yet, server busy) stayed failed until you restarted the app. It's asked for again now
+
++ DeArrow works on the newer search result tiles, leaves playlists and mixes with their own name, and no longer shows a grey box for live streams
+
++ After a few hundred thumbnails (about 100 on webOS 3) the tiles on screen went back to YouTube's originals and stayed that way
+
++ A title with a long row of combined emoji could freeze the TV for seconds (webOS 22 and newer)
+
+### Player and shortcuts
+
++ The Comments, Description and Save shortcuts work in every language now, not only English - https://github.com/NicholasBly/youtube-webos/issues/227. From @foxi69
+
++ Toggle Subtitles turns on the subtitles YouTube itself would pick (your last language), instead of the first in the alphabet (Afrikaans on many videos)
+
++ Skip to Next/Previous Chapter no longer presses OK on a comment, or on the end screen, and a seek you pressed at the very end no longer lands in the next video
+
++ Dark layer that stayed over the video: YouTube's own shadow was kept on screen after YouTube had hidden it. This is the likely cause of https://github.com/NicholasBly/youtube-webos/issues/178, please report if you still see it
+
++ The three bars on the playing video of a playlist move again - https://github.com/NicholasBly/youtube-webos/issues/226. From @foxi69
+
++ Shorts: the app now also asks the TV itself not to start its screensaver while a video plays, for TVs that ignored the old trick - https://github.com/NicholasBly/youtube-webos/issues/46. From @foxi69. Some TVs may refuse this, please report
+
++ Videos opened from LG's voice search: dislikes, SponsorBlock and the microphone button in search work there now
+
+### SponsorBlock
+
++ No network yet (TV just turned on): segments are asked for again for up to two minutes, not just 6 seconds
+
++ "Skip Segments Once": when a "Manual Skip" segment sits inside an auto-skipped one, the part after it is skipped too
+
++ Going back to the last segment works when two segments overlap (it was skipped again right away)
+
++ Live streams no longer show "(Infinity:NaN:NaN)" next to the time
+
+### Older TVs (webOS 3 to 6)
+
++ webOS 4: the dislike count didn't show
+
++ webOS 3: nothing was drawn at startup until Google's font server had answered (up to several seconds on a slow network)
+
++ webOS 3 and 4: emoji in the titles and comments of Shorts are drawn by the emoji fix too - https://github.com/NicholasBly/youtube-webos/issues/74
+
++ webOS 3 to 5: "Reduce Telemetry & Tracking" let some blocked requests fail instead of ending quietly
+
+### Playback Speed (experimental, webOS 23 and newer)
+
++ Fixed no sound on webOS 23 (videos with Opus audio, which is most of them), and VP9 videos stopping at 0.25x and 0.5x. Both from @foxi69
+
+### Other
+
++ Settings are saved right away when the app goes to the background, and settings that can't be read no longer stop the app from starting
+
++ Homebrew Channel: the webOS 22+ version gets its own repo link (repo-webos22.json, from the 0.8.6 release on), so its Launch button and updates work - https://github.com/NicholasBly/youtube-webos/issues/230
+
+## Performance
+
++ Moving around while a preview plays: the check that keeps previews from being black ran on every arrow press and could cost a few frames each time (webOS 22 and newer). It waits until you stop on a tile now, and skips itself when nothing changed
+
+## Under the hood
+
++ The .ipk files grow by about 3%. The size limits in the tests went up to 250 KiB (legacy) and 260 KiB (webOS 22+)
+
++ Every fix in the app has a test that failed before it
+
 ## [0.8.6 build 3]
 
 ## Fixed

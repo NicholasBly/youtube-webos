@@ -713,8 +713,10 @@ export function installMseHook(
       const gen = ++this._gen;
       Promise.resolve().then(() => {
         if (gen !== this._gen || !this.updating) return;
-        this.dispatchEvent(new win.Event('update'));
+        // [ytaf] False before 'update', as a real SourceBuffer has it: a listener
+        // that appends from 'update' was refused.
         this.updating = false;
+        this.dispatchEvent(new win.Event('update'));
         const e = new win.Event('updateend');
         this.dispatchEvent(e);
         if (this.onupdateend) this.onupdateend(e);

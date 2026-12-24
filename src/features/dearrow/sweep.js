@@ -14,6 +14,8 @@ import { thumbOwner } from './thumbs.js';
 
 // The URL inside a CSS background-image value.
 const BACKGROUND_URL_RE = /url\("?([^")]+)"?\)/;
+// The contentId of a tile that is a video (a playlist's or a mix's is longer).
+const VIDEO_CONTENT_RE = /^[\w-]{11}$/;
 
 /**
  * Replaces an element's text, editing its one text node where it has one: the
@@ -25,8 +27,14 @@ function setText(el, text) {
   else el.textContent = text;
 }
 
-/** The video a rendered tile shows, from its thumbnail, or undefined. */
-function tileVideo(thumbEl) {
+/**
+ * The video a rendered tile shows, from its thumbnail, or undefined. A playlist or a mix shows the
+ * thumbnail of one of its videos under a name of its own, so a tile whose data names anything but
+ * a video is none.
+ */
+function tileVideo(tile, thumbEl) {
+  const contentId = tile.__instance?.props?.data?.contentId;
+  if (contentId && !VIDEO_CONTENT_RE.test(contentId)) return undefined;
   const background = thumbEl && thumbEl.style.backgroundImage;
   if (!background) return undefined;
   const shown = BACKGROUND_URL_RE.exec(background);
@@ -97,18 +105,22 @@ function sweepBadges(tile, hide) {
 /**
  * Brings every rendered tile in line with what is decided for its video; with
  * `restoreAll`, puts back every original this feature replaced (DeArrow off).
+ * Returns the videos that have a rendered tile.
  */
 export function sweepTiles(restoreAll) {
-  if (videos.size === 0) return;
+  const rendered = [];
+  if (videos.size === 0) return rendered;
   const tiles = document.querySelectorAll(SELECTORS.TILE);
   const hideBadges = restoreAll || !configRead('dearrowShowBadge');
   for (let i = 0; i < tiles.length; i++) {
     sweepBadges(tiles[i], hideBadges);
-    const thumbEl = tiles[i].querySelector(SELECTORS.THUMBNAIL_TILE);
-    const video = tileVideo(thumbEl);
+    const thumbEl = tiles[i].querySelector(SELECTORS.THUMBNAIL_NODES);
+    const video = tileVideo(tiles[i], thumbEl);
     if (!video) continue;
+    if (rendered.indexOf(video) === -1) rendered.push(video);
     sweepThumb(thumbEl, video, restoreAll ? null : video.thumb);
     const titleEl = tiles[i].querySelector(SELECTORS.TILE_TITLE);
     if (titleEl) sweepTitle(titleEl, video, restoreAll ? null : video.title);
   }
+  return rendered;
 }

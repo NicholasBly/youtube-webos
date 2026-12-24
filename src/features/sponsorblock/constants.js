@@ -6,8 +6,9 @@ export const API = {
   primary: 'https://sponsorblock.inf.re/api',
   fallback: 'https://sponsor.ajay.app/api',
   timeoutMs: 5000,
-  // No list from either server: asked again after each of these (api.js).
-  retryMs: [2000, 4000]
+  // No list from either server: asked again after each of these (api.js). The
+  // later ones are for a TV back from standby, half a minute without network.
+  retryMs: [2000, 4000, 15000, 30000, 60000]
 };
 
 // Seconds, unless the name ends in MS.

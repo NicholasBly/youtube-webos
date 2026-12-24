@@ -67,6 +67,16 @@ export const SCHEMA_REGISTRY = {
         'content',
         'sectionListRenderer',
         'contents'
+      ],
+      // The watch history: a bare grid, with no section list.
+      gridPath: [
+        'contents',
+        'tvBrowseRenderer',
+        'content',
+        'tvSurfaceContentRenderer',
+        'content',
+        'gridRenderer',
+        'items'
       ]
     },
     BROWSE_TABS: {

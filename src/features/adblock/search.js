@@ -24,8 +24,8 @@ export function atPathOrSearch(data, path, needle, depth, label, fromFound) {
 }
 
 /**
- * The first value found for each key in `needlesArray`, searching `haystack` breadth-first down to
- * `maxDepth`; stops once all are found.
+ * The first object (or list) found under each key in `needlesArray`, searching `haystack`
+ * breadth-first down to `maxDepth`; stops once all are found.
  */
 export function findObjects(haystack, needlesArray, maxDepth = 10) {
   if (!haystack || typeof haystack !== 'object' || maxDepth <= 0 || !needlesArray.length) return {};
@@ -37,9 +37,12 @@ export function findObjects(haystack, needlesArray, maxDepth = 10) {
     searchStats.visits++;
     for (let i = 0; i < targetCount; i++) {
       const needle = needlesArray[i];
-      // Found once: a falsy value (null, 0, '') counts as found too.
-      if (results[needle] === undefined && node[needle] !== undefined) {
-        results[needle] = node[needle];
+      if (results[needle] !== undefined) continue;
+      // Objects only: an `items: null` does not hide the list further down,
+      // and a list's own entries() method is no `entries` field.
+      const value = node[needle];
+      if (value && typeof value === 'object') {
+        results[needle] = value;
         foundCount++;
       }
     }

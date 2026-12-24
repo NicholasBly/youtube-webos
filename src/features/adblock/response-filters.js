@@ -25,17 +25,20 @@ function sectionListAt(data, path, responseType) {
   return atPathOrSearch(data, path, 'sectionListRenderer', 8, responseType, (r) => r.contents);
 }
 
-/** Filters the section list a schema names as a response's main content. */
+/** Filters the section list a schema names as a response's main content, or its bare grid. */
 function filterMainContent(data, schema, config, responseType) {
+  const grid = schema.gridPath && getByPath(data, schema.gridPath);
+  if (grid) {
+    filterList(grid, config, `${responseType} (Grid)`);
+    return;
+  }
   const contents = sectionListAt(data, schema.mainContent, responseType);
   filterSectionList(contents, config, responseType);
 }
 
-/** Filters the ads out of the Shorts player's sequence of upcoming Shorts. */
+/** Filters the ads out of the Shorts player's sequence of upcoming Shorts (and wraps its emoji). */
 function filterShortsSequence(data, schema, config) {
-  if (config.enableAdBlock) {
-    filterList(getByPath(data, schema.listPath), config, 'SHORTS_SEQUENCE');
-  }
+  filterList(getByPath(data, schema.listPath), config, 'SHORTS_SEQUENCE');
 }
 
 /**
@@ -52,7 +55,7 @@ function filterBrowseTabs(data, schema, config) {
   const tabs = getByPath(data, schema.tabsPath);
   if (!Array.isArray(tabs)) return;
   for (let i = 0; i < tabs.length; i++) {
-    const content = tabs[i].tabRenderer?.content;
+    const content = tabs[i]?.tabRenderer?.content;
     const gridContents =
       content?.sectionListRenderer?.contents ||
       content?.tvSurfaceContentRenderer?.content?.sectionListRenderer?.contents;
@@ -109,7 +112,7 @@ function removeTimelyActions(data, schema, responseType) {
   }
 }
 
-/** The pivot (guest prompts) section list, found along the path or by search. */
+/** The pivot (the rows of videos under the player), found along the path or by search. */
 function filterPivot(data, schema, config, responseType, skipEmoji) {
   const pivotContents = atPathOrSearch(
     data,
@@ -122,7 +125,10 @@ function filterPivot(data, schema, config, responseType, skipEmoji) {
   filterSectionList(pivotContents, config, `${responseType} (Pivot)`, skipEmoji);
 }
 
-/** PLAYER and NEXT: player ads, the QR-code prompt, endcards, guest prompts and the legacy emoji fix. */
+/**
+ * PLAYER and NEXT: player ads, the QR-code prompt, endcards, the rows under the player and the
+ * legacy emoji fix.
+ */
 function filterWatchResponse(data, schema, config, responseType) {
   if (config.enableAdBlock) {
     if (responseType === 'PLAYER') removePlayerAds(data);
@@ -130,8 +136,9 @@ function filterWatchResponse(data, schema, config, responseType) {
   }
   if (config.hideEndcards) removeEndcards(data);
   // The pivot is NEXT's; a player response has no path for it, and a search
-  // for one there found nothing on every video start.
-  if (config.hideGuestSignInPrompts && responseType === 'NEXT') {
+  // for one there found nothing on every video start. Its rows go through
+  // every item filter, all of which count only with Ad Blocking on.
+  if (config.enableAdBlock && responseType === 'NEXT') {
     // The pivot sits inside singleColumnWatchNextResults, walked below.
     filterPivot(data, schema, config, responseType, !!config.enableLegacyEmojiFix);
   }
@@ -179,16 +186,26 @@ export function applySchemaFilters(data, responseType, config) {
   }
 }
 
-/** The continuation items carried by received actions or endpoints, filtered. */
+/**
+ * The continuation items carried by received actions or endpoints, filtered. They are single tiles
+ * or whole rows with tiles inside, so they go through as sections do.
+ */
 export function processActions(actions, config, skipEmoji) {
   if (!Array.isArray(actions)) return;
   for (let i = 0; i < actions.length; i++) {
     const action = actions[i];
-    if (action.reloadContinuationItemsCommand?.continuationItems) {
-      filterItems(action.reloadContinuationItemsCommand.continuationItems, config, skipEmoji);
-    }
-    if (action.appendContinuationItemsAction?.continuationItems) {
-      filterItems(action.appendContinuationItemsAction.continuationItems, config, skipEmoji);
-    }
+    if (!action) continue;
+    filterSectionList(
+      action.reloadContinuationItemsCommand?.continuationItems,
+      config,
+      'ACTION (Reload)',
+      skipEmoji
+    );
+    filterSectionList(
+      action.appendContinuationItemsAction?.continuationItems,
+      config,
+      'ACTION (Append)',
+      skipEmoji
+    );
   }
 }

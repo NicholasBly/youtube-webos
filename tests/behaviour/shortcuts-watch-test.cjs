@@ -1,8 +1,9 @@
 /**
  * Remote shortcuts and the clock, against the built bundle on both flavours: burst
  * seeking batches rapid presses into one jump (a reversed press keeps the part
- * not applied yet), chapter skip reads the progress bar (markers of no width
- * are no chapters), play/pause toggles the video, shortcuts respect their page scope, the
+ * not applied yet, a jump of a video that has gone is dropped), chapter skip reads the progress
+ * bar (markers of no width are no chapters) and presses OK for it only where that reaches the
+ * player, play/pause toggles the video, shortcuts respect their page scope, the
  * clock shows and hides with YouTube's player UI (its focus attribute at once,
  * with no fade, and the player state and focus), keeps the look of
  * the theme classes, and turning Display Time off at runtime destroys the
@@ -187,6 +188,54 @@ function boot(cfg, bodyClass, timers) {
       'a burst whose reset runs before its seek still seeks',
       model.currentTime === 15,
       String(model.currentTime)
+    );
+  }
+
+  {
+    // The video ends, or another is opened, within the 200 ms the jump waits.
+    const { win, model, press } = boot({}, 'WEB_PAGE_TYPE_WATCH');
+    model.currentTime = 95;
+    press(KEY.seekFwd);
+    win.location.hash = '#/watch?v=vid00000002';
+    model.currentTime = 0;
+    await wait(100);
+    t(
+      'a jump still waiting when the next video starts does not land in it',
+      model.currentTime === 0,
+      String(model.currentTime)
+    );
+    model.currentTime = 50;
+    press(KEY.seekFwd);
+    await waitFor(() => model.currentTime !== 50);
+    t('nor in the first jump made there', model.currentTime === 55, String(model.currentTime));
+  }
+
+  // ---- chapters: no OK pressed for them where it would reach something else ----------
+  for (const [label, prepare] of [
+    [
+      'with the comments open',
+      (win) =>
+        win.document
+          .querySelector('ytlr-app')
+          .appendChild(win.document.createElement('ytlr-engagement-panel-section-list-renderer'))
+    ],
+    [
+      'with the video over',
+      (win) =>
+        Object.defineProperty(win.document.querySelector('video'), 'ended', { get: () => true })
+    ]
+  ]) {
+    const { win, press, toasts, keys } = boot({}, 'WEB_PAGE_TYPE_WATCH');
+    prepare(win);
+    press(KEY.chapterNext);
+    await waitFor(() => toasts().some((m) => m === 'No chapters found'));
+    await wait(100);
+    t(
+      `${label}: no OK that would press what is in focus there, and no Back`,
+      toasts().some((m) => m === 'No chapters found') &&
+        !keys.includes(KEYS.ENTER) &&
+        !keys.includes(KEYS.BACK),
+      keys.join(',') + ' / ' + toasts().join(' | ')
     );
   }
 

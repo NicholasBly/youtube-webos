@@ -28,7 +28,7 @@ export const MATH_LETTERS_APPLY =
 function toPlain(ch) {
   const plain = ch.normalize('NFKC');
   if (plain === ch) return ch;
-  return plain.length === 1 ? plain + '​' : plain;
+  return plain.length === 1 ? plain + '\u200B' : plain;
 }
 
 /**

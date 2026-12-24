@@ -1,7 +1,7 @@
 /**
  * adblock/search.js as a unit: the bounded search the filters fall back on when
- * a schema path misses (every needle found once, falsy values included, the
- * depth bound) and atPathOrSearch around it.
+ * a schema path misses (the first object under every needle, nulls and inherited
+ * methods passed over, the depth bound) and atPathOrSearch around it.
  *
  * Run: node tests/unit/adblock-search-test.cjs
  */
@@ -34,27 +34,35 @@ const { findObjects, atPathOrSearch } = sandbox;
 // ---- findObjects ----
 {
   const guide = { items: [1] };
+  const tabs = [1];
   const found = findObjects(
-    { a: { tabs: null }, b: { tabs: null }, c: { d: { guideRenderer: guide } } },
+    { a: { tabs: null }, b: { c: { tabs } }, c: { d: { guideRenderer: guide } } },
     ['tabs', 'guideRenderer']
   );
   t(
-    'a needle whose value is null is counted once: the other needle is still found',
-    found.guideRenderer === guide,
-    JSON.stringify(Object.keys(found))
+    'a null is passed over: the real value further down is found, and the other needle too',
+    found.tabs === tabs && found.guideRenderer === guide,
+    JSON.stringify(found)
   );
-  eq('the null value is the one found first', found.tabs, null);
 
-  const both = findObjects({ x: { a: 1 }, y: { b: { a: 2 } } }, ['a', 'b']);
-  t('each needle takes its first match, breadth first', both.a === 1 && both.b.a === 2);
+  const entries = [{ x: 1 }];
+  t(
+    "a list's own entries() method is not taken for an `entries` field",
+    findObjects({ list: [1, 2], deeper: { entries } }, ['entries']).entries === entries
+  );
 
-  const deep = { l1: { l2: { l3: { wanted: true } } } };
+  const one = { n: 1 };
+  const both = findObjects({ x: { a: one }, y: { b: { a: { n: 2 } } } }, ['a', 'b']);
+  t('each needle takes its first match, breadth first', both.a === one && both.b.a.n === 2);
+
+  const wanted = {};
+  const deep = { l1: { l2: { l3: { wanted } } } };
   eq(
     'a match past the depth bound is not found',
     findObjects(deep, ['wanted'], 2).wanted,
     undefined
   );
-  eq('within it, it is', findObjects(deep, ['wanted'], 3).wanted, true);
+  eq('within it, it is', findObjects(deep, ['wanted'], 3).wanted, wanted);
   t('no haystack: nothing', Object.keys(findObjects(null, ['a'])).length === 0);
 }
 

@@ -8,31 +8,31 @@ Modules: [vendor/playback-speed/audio-engine.js](#mod-audio-engine-js), [vendor/
 
 ## vendor/playback-speed/audio-engine.js
 
-593 lines · imports [vendor/playback-speed/wsola.js](#mod-wsola-js) · imported by [features/playback-speed/controller.js](features-playback-speed.md#mod-controller-js)
+607 lines · imports [vendor/playback-speed/wsola.js](#mod-wsola-js) · imported by [features/playback-speed/controller.js](features-playback-speed.md#mod-controller-js)
 
-- <a id="fn-audio-engine-js-audioengine-constructor"></a>`AudioEngine.constructor({ win, speed, leadS = 0.4, chunkS = 0.1, extraDelayMs = 0, onError, createStretcher })` · L6–102
+- <a id="fn-audio-engine-js-audioengine-constructor"></a>`AudioEngine.constructor({ win, speed, leadS = 0.4, chunkS = 0.1, extraDelayMs = 0, onError, createStretcher })` · L6–105
 - <a id="fn-audio-engine-js-audioengine-onpause"></a>`AudioEngine.onPause()` · L71–78
 - <a id="fn-audio-engine-js-audioengine-onwaiting"></a>`AudioEngine.onWaiting()` · L79–84
-- <a id="fn-audio-engine-js-audioengine-onseeking"></a>`AudioEngine.onSeeking()` · L85–96
-- <a id="fn-audio-engine-js-audioengine-onplaying"></a>`AudioEngine.onPlaying()` · L97–101
-- <a id="fn-audio-engine-js-audioengine-attachvideo"></a>`AudioEngine.attachVideo(el)` · L104–112
-- <a id="fn-audio-engine-js-audioengine-setvolume"></a>`AudioEngine.setVolume(v, muted)` · L114–118
-- <a id="fn-audio-engine-js-audioengine-configure"></a>`AudioEngine.configure(cfg)` · L120–150
-- <a id="fn-audio-engine-js-audioengine-issamecfg"></a>`AudioEngine.isSameCfg(c1, c2)` · L152–172
-- <a id="fn-audio-engine-js-audioengine-push"></a>`AudioEngine.push(chunks)` · L174–194
-- <a id="fn-audio-engine-js-audioengine-lowerbound"></a>`AudioEngine.lowerBound(ptsUs)` · L196–205
-- <a id="fn-audio-engine-js-audioengine-discard"></a>`AudioEngine.discard(a, b)` · L207–252
-- <a id="fn-audio-engine-js-audioengine-reset"></a>`AudioEngine.reset()` · L254–266
-- <a id="fn-audio-engine-js-audioengine-destroy"></a>`AudioEngine.destroy()` · L268–285
-- <a id="fn-audio-engine-js-audioengine-reporterror"></a>`AudioEngine.reportError(e)` · L287–293
-- <a id="fn-audio-engine-js-audioengine-onaudiodata"></a>`AudioEngine.onAudioData(data)` · L295–313
-- <a id="fn-audio-engine-js-audioengine-pumpdecoder"></a>`AudioEngine.pumpDecoder()` · L315–339
-- <a id="fn-audio-engine-js-audioengine-stopfuture"></a>`AudioEngine.stopFuture()` · L341–351
-- <a id="fn-audio-engine-js-audioengine-tick"></a>`AudioEngine.tick()` · L353–518
-- <a id="fn-audio-engine-js-audioengine-tick-node-onended"></a>`AudioEngine.tick.node.onended()` · L511–511
-- <a id="fn-audio-engine-js-audioengine-prunepcm"></a>`AudioEngine.prunePcm(beforeT)` · L520–533
-- <a id="fn-audio-engine-js-audioengine-softcorrect"></a>`AudioEngine.softCorrect(drift)` · L535–552
-- <a id="fn-audio-engine-js-audioengine-extractpcm"></a>`AudioEngine.extractPcm(startT, duration)` · L554–592
+- <a id="fn-audio-engine-js-audioengine-onseeking"></a>`AudioEngine.onSeeking()` · L85–99
+- <a id="fn-audio-engine-js-audioengine-onplaying"></a>`AudioEngine.onPlaying()` · L100–104
+- <a id="fn-audio-engine-js-audioengine-attachvideo"></a>`AudioEngine.attachVideo(el)` · L107–115
+- <a id="fn-audio-engine-js-audioengine-setvolume"></a>`AudioEngine.setVolume(v, muted)` · L117–121
+- <a id="fn-audio-engine-js-audioengine-configure"></a>`AudioEngine.configure(cfg)` · L123–157
+- <a id="fn-audio-engine-js-audioengine-issamecfg"></a>`AudioEngine.isSameCfg(c1, c2)` · L159–179
+- <a id="fn-audio-engine-js-audioengine-push"></a>`AudioEngine.push(chunks)` · L181–201
+- <a id="fn-audio-engine-js-audioengine-lowerbound"></a>`AudioEngine.lowerBound(ptsUs)` · L203–212
+- <a id="fn-audio-engine-js-audioengine-discard"></a>`AudioEngine.discard(a, b)` · L214–259
+- <a id="fn-audio-engine-js-audioengine-reset"></a>`AudioEngine.reset()` · L261–273
+- <a id="fn-audio-engine-js-audioengine-destroy"></a>`AudioEngine.destroy()` · L275–292
+- <a id="fn-audio-engine-js-audioengine-reporterror"></a>`AudioEngine.reportError(e)` · L294–300
+- <a id="fn-audio-engine-js-audioengine-onaudiodata"></a>`AudioEngine.onAudioData(data)` · L302–327
+- <a id="fn-audio-engine-js-audioengine-pumpdecoder"></a>`AudioEngine.pumpDecoder()` · L329–353
+- <a id="fn-audio-engine-js-audioengine-stopfuture"></a>`AudioEngine.stopFuture()` · L355–365
+- <a id="fn-audio-engine-js-audioengine-tick"></a>`AudioEngine.tick()` · L367–532
+- <a id="fn-audio-engine-js-audioengine-tick-node-onended"></a>`AudioEngine.tick.node.onended()` · L525–525
+- <a id="fn-audio-engine-js-audioengine-prunepcm"></a>`AudioEngine.prunePcm(beforeT)` · L534–547
+- <a id="fn-audio-engine-js-audioengine-softcorrect"></a>`AudioEngine.softCorrect(drift)` · L549–566
+- <a id="fn-audio-engine-js-audioengine-extractpcm"></a>`AudioEngine.extractPcm(startT, duration)` · L568–606
 
 <a id="mod-containers-js"></a>
 
@@ -40,33 +40,34 @@ Modules: [vendor/playback-speed/audio-engine.js](#mod-audio-engine-js), [vendor/
 
 > Far above what a media fragment holds (a few hundred samples).
 
-844 lines · imported by [vendor/playback-speed/mse-hook.js](#mod-mse-hook-js)
+877 lines · imported by [vendor/playback-speed/mse-hook.js](#mod-mse-hook-js)
 
-- <a id="fn-containers-js-parseboxes"></a>`parseBoxes(u8, start, end)` · L4–60
-- <a id="fn-containers-js-classifymp4"></a>`classifyMp4(u8)` · L62–69
-- <a id="fn-containers-js-dfs"></a>`dfs(u8, start, end, target)` · L71–87
-- <a id="fn-containers-js-findmdhdtimescale"></a>`findMdhdTimescale(u8)` · L89–102
-- <a id="fn-containers-js-rewriteinittimescale"></a>`rewriteInitTimescale(u8, speed)` · L104–118
-- <a id="fn-containers-js-readdescr"></a>`readDescr(view, start, end)` · L120–132
-- <a id="fn-containers-js-opusheadfromdops"></a>`opusHeadFromDOps(d)` · L134–148
-- <a id="fn-containers-js-parseinitinfo"></a>`parseInitInfo(u8)` · L150–165
-- <a id="fn-containers-js-audioconfigfrominit"></a>`audioConfigFromInit(u8)` · L167–240
-- <a id="fn-containers-js-demuxfragments"></a>`demuxFragments(u8, { timescale, trex })` · L242–432
-- <a id="fn-containers-js-readvint"></a>`readVint(u8, start)` · L434–465
-- <a id="fn-containers-js-parseelements"></a>`parseElements(u8, start, end)` · L467–516
-- <a id="fn-containers-js-levelone"></a>`levelOne(u8)` · L521–526
-- <a id="fn-containers-js-classifywebm"></a>`classifyWebm(u8)` · L528–537
-- <a id="fn-containers-js-findtimecodescale"></a>`findTimecodeScale(u8)` · L539–560
-- <a id="fn-containers-js-encodevint"></a>`encodeVint(val)` · L562–582
-- <a id="fn-containers-js-rewritetimecodescale"></a>`rewriteTimecodeScale(u8, speed)` · L584–672
-- <a id="fn-containers-js-audioconfigfromwebminit"></a>`audioConfigFromWebmInit(u8)` · L674–733
-- <a id="fn-containers-js-demuxclusters"></a>`demuxClusters(u8, { timecodeScale, trackNumber })` · L735–844
+- <a id="fn-containers-js-parseboxes"></a>`parseBoxes(u8, start, end)` · L4–61
+- <a id="fn-containers-js-classifymp4"></a>`classifyMp4(u8)` · L63–70
+- <a id="fn-containers-js-dfs"></a>`dfs(u8, start, end, target)` · L72–88
+- <a id="fn-containers-js-findmdhdtimescale"></a>`findMdhdTimescale(u8)` · L90–103
+- <a id="fn-containers-js-rewriteinittimescale"></a>`rewriteInitTimescale(u8, speed)` · L105–119
+- <a id="fn-containers-js-readdescr"></a>`readDescr(view, start, end)` · L121–133
+- <a id="fn-containers-js-opusheadfromdops"></a>`opusHeadFromDOps(d)` · L135–149
+- <a id="fn-containers-js-parseinitinfo"></a>`parseInitInfo(u8)` · L151–166
+- <a id="fn-containers-js-audioconfigfrominit"></a>`audioConfigFromInit(u8)` · L168–241
+- <a id="fn-containers-js-demuxfragments"></a>`demuxFragments(u8, { timescale, trex })` · L243–433
+- <a id="fn-containers-js-readvint"></a>`readVint(u8, start)` · L435–467
+- <a id="fn-containers-js-parseelements"></a>`parseElements(u8, start, end)` · L469–518
+- <a id="fn-containers-js-levelone"></a>`levelOne(u8)` · L523–528
+- <a id="fn-containers-js-classifywebm"></a>`classifyWebm(u8)` · L530–539
+- <a id="fn-containers-js-findtimecodescale"></a>`findTimecodeScale(u8)` · L541–562
+- <a id="fn-containers-js-encodevint"></a>`encodeVint(val)` · L564–584
+- <a id="fn-containers-js-scaledefaultduration"></a>`scaleDefaultDuration(data, speed)` · L590–615 · [ytaf] DefaultDuration, how long a frame lasts in ns whatever the TimecodeScale (YouTube's VP9 has it), divided by the speed in place.
+- <a id="fn-containers-js-rewritetimecodescale"></a>`rewriteTimecodeScale(u8, speed)` · L617–705
+- <a id="fn-containers-js-audioconfigfromwebminit"></a>`audioConfigFromWebmInit(u8)` · L707–766
+- <a id="fn-containers-js-demuxclusters"></a>`demuxClusters(u8, { timecodeScale, trackNumber })` · L768–877
 
 <a id="mod-mse-hook-js"></a>
 
 ## vendor/playback-speed/mse-hook.js
 
-776 lines · imports [vendor/playback-speed/containers.js](#mod-containers-js) · imported by [features/playback-speed/controller.js](features-playback-speed.md#mod-controller-js), [features/playback-speed/index.js](features-playback-speed.md#mod-index-js), [features/playback-speed/native-menu.js](features-playback-speed.md#mod-native-menu-js)
+778 lines · imports [vendor/playback-speed/containers.js](#mod-containers-js) · imported by [features/playback-speed/controller.js](features-playback-speed.md#mod-controller-js), [features/playback-speed/index.js](features-playback-speed.md#mod-index-js), [features/playback-speed/native-menu.js](features-playback-speed.md#mod-native-menu-js)
 
 - <a id="fn-mse-hook-js-issupportedspeed"></a>`isSupportedSpeed(speed)` · L18–20
 - <a id="fn-mse-hook-js-speedtimemap-constructor"></a>`SpeedTimeMap.constructor(speed)` · L23–26
@@ -84,7 +85,7 @@ Modules: [vendor/playback-speed/audio-engine.js](#mod-audio-engine-js), [vendor/
 - <a id="fn-mse-hook-js-attachelementshim-mapranges-start"></a>`attachElementShim.mapRanges.start(i)` · L103–103
 - <a id="fn-mse-hook-js-attachelementshim-mapranges-end"></a>`attachElementShim.mapRanges.end(i)` · L104–104
 - <a id="fn-mse-hook-js-attachelementshim-detach"></a>`attachElementShim.detach()` · L150–157
-- <a id="fn-mse-hook-js-installmsehook"></a>`installMseHook(win, { getSpeed, createAudioSink, onRateRequest, onError, onNativeAudio })` · L162–776
+- <a id="fn-mse-hook-js-installmsehook"></a>`installMseHook(win, { getSpeed, createAudioSink, onRateRequest, onError, onNativeAudio })` · L162–778
 - <a id="fn-mse-hook-js-installmsehook-attach"></a>`installMseHook.attach(el, session)` · L185–191 · Attaching twice would stack two shims (x S^2): reuse a live one for the same session, replace one that belongs to another session.
 - <a id="fn-mse-hook-js-installmsehook-win-url-createobjecturl"></a>`installMseHook.win.URL.createObjectURL(obj)` · L193–199
 - <a id="fn-mse-hook-js-installmsehook-win-url-revokeobjecturl"></a>`installMseHook.win.URL.revokeObjectURL(url)` · L202–205 · Don't keep every MediaSource (and its audio engine) alive for the session.
@@ -108,10 +109,10 @@ Modules: [vendor/playback-speed/audio-engine.js](#mod-audio-engine-js), [vendor/
 - <a id="fn-mse-hook-js-installmsehook-fakeaudiosourcebuffer-addrange"></a>`installMseHook.FakeAudioSourceBuffer._addRange(start, end)` · L504–521
 - <a id="fn-mse-hook-js-installmsehook-fakeaudiosourcebuffer-appendbuffer"></a>`installMseHook.FakeAudioSourceBuffer.appendBuffer(data)` · L523–696
 - <a id="fn-mse-hook-js-installmsehook-fakeaudiosourcebuffer-evictbehind"></a>`installMseHook.FakeAudioSourceBuffer._evictBehind()` · L698–708
-- <a id="fn-mse-hook-js-installmsehook-fakeaudiosourcebuffer-finishlater"></a>`installMseHook.FakeAudioSourceBuffer._finishLater()` · L710–722
-- <a id="fn-mse-hook-js-installmsehook-fakeaudiosourcebuffer-remove"></a>`installMseHook.FakeAudioSourceBuffer.remove(start, end)` · L724–750
-- <a id="fn-mse-hook-js-installmsehook-fakeaudiosourcebuffer-abort"></a>`installMseHook.FakeAudioSourceBuffer.abort()` · L752–764
-- <a id="fn-mse-hook-js-installmsehook-fakeaudiosourcebuffer-changetype"></a>`installMseHook.FakeAudioSourceBuffer.changeType(type)` · L766–773
+- <a id="fn-mse-hook-js-installmsehook-fakeaudiosourcebuffer-finishlater"></a>`installMseHook.FakeAudioSourceBuffer._finishLater()` · L710–724
+- <a id="fn-mse-hook-js-installmsehook-fakeaudiosourcebuffer-remove"></a>`installMseHook.FakeAudioSourceBuffer.remove(start, end)` · L726–752
+- <a id="fn-mse-hook-js-installmsehook-fakeaudiosourcebuffer-abort"></a>`installMseHook.FakeAudioSourceBuffer.abort()` · L754–766
+- <a id="fn-mse-hook-js-installmsehook-fakeaudiosourcebuffer-changetype"></a>`installMseHook.FakeAudioSourceBuffer.changeType(type)` · L768–775
 
 <a id="mod-wsola-js"></a>
 

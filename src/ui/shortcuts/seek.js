@@ -4,17 +4,22 @@ import { showNotification } from '../toast/index.js';
 import { sendKey, REMOTE_KEYS } from '../../core/remote.js';
 import { isShortsPage } from '../../core/page-state.js';
 import { getVideo } from '../../core/dom.js';
-import { simulateBack } from './helpers.js';
+import { simulateBack, isEngagementPanelVisible } from './helpers.js';
 import { SELECTORS } from '../../core/selectors.js';
 import { log } from './log.js';
 
+// Which video is playing: YouTube plays the next one in the same <video>, so its
+// address and its source together say so.
+const playing = (video) => window.location.href + ' ' + video.src;
+
 // The progress bar only carries the chapter markers once the player UI has
 // been shown, so the first skip on a video may have to force it open. Tracked
-// per video source so each new video gets one forced attempt.
+// per video (playing) so each new video gets one forced attempt.
 let chaptersForcedFor = '';
 
-// The burst seek: the total shown in the toast, the part not applied to the
-// video yet, and the toast and its two timers.
+// The burst seek: the video it is for, the total shown in the toast, the part
+// not applied to the video yet, and the toast and its two timers.
+let seekVideo = '';
 let seekAccumulator = 0;
 let pendingSeekOffset = 0;
 let seekResetTimer = null;
@@ -123,19 +128,26 @@ function pickChapterTarget(starts, currentTime, direction) {
 
 /**
  * Reads the chapters from the progress bar (showing the player UI first when they are not
- * rendered), then seeks to the next or previous one.
+ * rendered), then seeks to the next or previous one. The UI is shown with an OK, which reaches the
+ * player only while nothing else has the focus: not with the comments or the description open, nor
+ * on the end screen.
  */
 async function doSkipChapter(direction) {
   const video = getVideo();
   if (!video || !video.duration) return;
 
-  const currentSrc = video.src || window.location.href;
+  const current = playing(video);
   let chapterEls = getChapterEls();
   let wasForcedNow = false;
 
-  if (chapterEls.length === 0 && chaptersForcedFor !== currentSrc) {
+  if (
+    chapterEls.length === 0 &&
+    chaptersForcedFor !== current &&
+    !video.ended &&
+    !isEngagementPanelVisible()
+  ) {
     log.debug('No chapters found. Forcing UI...');
-    chaptersForcedFor = currentSrc;
+    chaptersForcedFor = current;
     wasForcedNow = true;
     showNotification('Loading chapters...');
     sendKey(REMOTE_KEYS.ENTER);
@@ -173,11 +185,16 @@ async function doSkipChapter(direction) {
  * One press of a burst: the toast shows the running total at once, the video
  * is moved by the pending part once the presses pause for 200 ms (a seek per
  * press froze the UI), and a change of direction starts the toast's total
- * over; the part not applied yet still counts. The reset 1.2 s later ends
- * only the toast's total: the part not applied yet is the seek timer's, and a
- * stalled event loop may run the two in either order.
+ * over; the part not applied yet still counts, unless another video plays by
+ * now. The reset 1.2 s later ends only the toast's total: the part not applied
+ * yet is the seek timer's, and a stalled event loop may run the two in either
+ * order.
  */
 export function performBurstSeek(seconds, video) {
+  if (seekVideo !== playing(video)) {
+    seekVideo = playing(video);
+    seekAccumulator = pendingSeekOffset = 0;
+  }
   if ((seekAccumulator > 0 && seconds < 0) || (seekAccumulator < 0 && seconds > 0)) {
     seekAccumulator = 0;
   }
@@ -192,10 +209,10 @@ export function performBurstSeek(seconds, video) {
 
   if (seekApplyTimer) clearTimeout(seekApplyTimer);
   seekApplyTimer = setTimeout(() => {
-    if (pendingSeekOffset !== 0) {
+    if (pendingSeekOffset !== 0 && seekVideo === playing(video)) {
       video.currentTime += pendingSeekOffset;
-      pendingSeekOffset = 0;
     }
+    pendingSeekOffset = 0;
   }, 200);
 
   seekResetTimer = setTimeout(() => {
