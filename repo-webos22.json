@@ -1,0 +1,30 @@
+{
+  "paging": {
+    "page": 1,
+    "count": 1,
+    "maxPage": 1,
+    "itemsTotal": 1
+  },
+  "packages": [
+    {
+      "id": "youtube.leanback.v4",
+      "title": "YouTube AdFree (webOS 22+)",
+      "description": "YouTube AdFree for webOS 22 and newer. Lighter optimized build supporting newer hardware.",
+      "iconUri": "https://raw.githubusercontent.com/NicholasBly/youtube-webos/main/assets/icon.png",
+      "manifest": {
+        "id": "youtube.leanback.v4",
+        "version": "0.8.6",
+        "type": "web",
+        "title": "YouTube AdFree (webOS 22+)",
+        "appDescription": "YouTube AdFree for webOS 22 and newer. Lighter optimized build supporting newer hardware.",
+        "iconUri": "https://raw.githubusercontent.com/NicholasBly/youtube-webos/main/assets/icon.png",
+        "sourceUrl": "https://github.com/NicholasBly/youtube-webos",
+        "rootRequired": false,
+        "ipkUrl": "https://github.com/NicholasBly/youtube-webos/releases/download/0.8.6/youtube.leanback.v4_0.8.6_all_webOS22%2B.ipk",
+        "ipkHash": {
+          "sha256": "9cdd164e253fe837e878af250b26ca5c81a06f7eac7d1cc2604366f2067d94b5"
+        }
+      }
+    }
+  ]
+}
