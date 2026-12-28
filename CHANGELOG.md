@@ -4,9 +4,9 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [0.8.6 build 4]
+## [0.8.6] - 2026/12/28
 
-A big round of bug fixes from a full check of the code, the open issues and @foxi69's fork. This test build hasn't been on a real TV yet, so please report how it runs on yours
+Mostly bug fixes, from a full check of the code, the open issues and @foxi69's fork. Thanks to everyone who tried the test builds!
 
 ## Added
 
@@ -15,6 +15,8 @@ A big round of bug fixes from a full check of the code, the open issues and @fox
 ## Fixed
 
 ### Home screen, search and ads
+
++ Channel names and titles written in "fancy" letters (bold, italic, script, double-struck...) showed as empty boxes on webOS 5 and newer, where the official app shows the letters. They now show as plain letters. webOS 3 and 4 are unchanged: the "Emoji + Characters Fix" already draws them there - https://github.com/NicholasBly/youtube-webos/issues/122. @foxi69's fork fixes this too, on the page; this fix works on the data YouTube sends instead, so it costs less and leaves links in descriptions where they were
 
 + The first home screen after starting the app could still show ads and Shorts, because YouTube asks for it before our script is in. It's filtered now too, and Home is loaded once more after switching accounts - https://github.com/NicholasBly/youtube-webos/issues/166. From @aktiwers' fix (webosbrew#488) and @foxi69
 
@@ -28,9 +30,11 @@ A big round of bug fixes from a full check of the code, the open issues and @fox
 
 ### Previews
 
-+ "Force Max Quality": a preview that opened its video by itself (after about 40 seconds) kept the preview's blurry quality for about 30 seconds. The video now loads at full quality right away, the same way as when you press OK, which means a short pause instead of the blur - https://github.com/NicholasBly/youtube-webos/issues/114 and https://github.com/NicholasBly/youtube-webos/issues/236. From @foxi69
++ Tile previews that play sound over a black tile on webOS 22 and newer (an LG C2, C4 and CS among the reports): "Fix Black Tile Previews" (UI Tweaks, on by default, webOS 22 and newer only) clears whatever the page draws over the playing preview, so the picture shows through, and puts it back when the preview stops. Nothing changes on TVs whose previews already show. Turn it off if a preview looks wrong - https://github.com/NicholasBly/youtube-webos/issues/221. From @foxi69's fix (foxi69/youtube-webos#156), ported by @valentinBoch in https://github.com/NicholasBly/youtube-webos/pull/229. Also always runs while OLED-Care Mode is on, whose black background hid previews too - https://github.com/NicholasBly/youtube-webos/issues/231
 
-+ "Fix Black Tile Previews" could blank the thumbnail of another row, or make the OLED black overlay see-through, while a preview played
++ Watch Later and the other playlist pages no longer play a preview you can't see. YouTube sent a preview for each row there, which played full screen behind the page (sound only) and opened the video by itself after about 40 seconds. Focusing a row now plays nothing; OK opens the video as before, and Home, search and Subscriptions keep their previews - https://github.com/NicholasBly/youtube-webos/issues/227. From @foxi69's fork
+
++ "Force Max Quality": a preview that opened its video by itself (after about 40 seconds) kept the preview's blurry quality for about 30 seconds. The video now loads at full quality right away, the same way as when you press OK, which means a short pause instead of the blur - https://github.com/NicholasBly/youtube-webos/issues/114 and https://github.com/NicholasBly/youtube-webos/issues/236. From @foxi69
 
 ### DeArrow
 
@@ -45,6 +49,10 @@ A big round of bug fixes from a full check of the code, the open issues and @fox
 + A title with a long row of combined emoji could freeze the TV for seconds (webOS 22 and newer)
 
 ### Player and shortcuts
+
++ "Force Video Codec": with a codec pinned (AV1, VP9, AVC or HEVC), videos could be held at 480p30, because YouTube's player also asks the TV whether it handles a frame rate or a size and those questions were answered "no". They get the TV's real answer now, and only the plain codec questions are narrowed. Reported in https://github.com/NicholasBly/youtube-webos/pull/212 by @wakamex; this is @foxi69's narrower fix of the same bug
+
++ Skip to Next/Previous Chapter lands on the chapter's real start. It worked the start out from the widths on the progress bar, which are a few seconds off, and on a long video the bar draws only some of the chapters, which put skips minutes off. The chapters' own start times are used now, with the old way as the fallback - https://github.com/NicholasBly/youtube-webos/issues/225 (point 3). From @foxi69's fork
 
 + The Comments, Description and Save shortcuts work in every language now, not only English - https://github.com/NicholasBly/youtube-webos/issues/227. From @foxi69
 
@@ -61,6 +69,10 @@ A big round of bug fixes from a full check of the code, the open issues and @fox
 + Videos opened from LG's voice search: dislikes, SponsorBlock and the microphone button in search work there now
 
 ### SponsorBlock
+
++ Changing a category's mode in the settings while its "Press Blue to skip" prompt was up left the prompt on screen, and the blue button still skipped the segment even when the category had just been set to "Show in Seek Bar" or "Disable". The prompt now follows the setting
+
++ The "Press Blue to skip" prompt no longer shows twice for a moment when the video's duration is reported again while you are inside the segment
 
 + No network yet (TV just turned on): segments are asked for again for up to two minutes, not just 6 seconds
 
@@ -86,49 +98,11 @@ A big round of bug fixes from a full check of the code, the open issues and @fox
 
 ### Other
 
-+ Settings are saved right away when the app goes to the background, and settings that can't be read no longer stop the app from starting
-
-+ Homebrew Channel: the webOS 22+ version gets its own repo link (repo-webos22.json, from the 0.8.6 release on), so its Launch button and updates work - https://github.com/NicholasBly/youtube-webos/issues/230
-
-## Performance
-
-+ Moving around while a preview plays: the check that keeps previews from being black ran on every arrow press and could cost a few frames each time (webOS 22 and newer). It waits until you stop on a tile now, and skips itself when nothing changed
-
-## Under the hood
-
-+ The .ipk files grow by about 3%. The size limits in the tests went up to 250 KiB (legacy) and 260 KiB (webOS 22+)
-
-+ Every fix in the app has a test that failed before it
-
-## [0.8.6 build 3]
-
-## Fixed
-
-+ Channel names and titles written in "fancy" letters (bold, italic, script, double-struck...) showed as empty boxes on webOS 5 and newer, where the official app shows the letters. They now show as plain letters. webOS 3 and 4 are unchanged: the "Emoji + Characters Fix" already draws them there - https://github.com/NicholasBly/youtube-webos/issues/122. @foxi69's fork fixes this too, on the page; this fix works on the data YouTube sends instead, so it costs less and leaves links in descriptions where they were
-
-+ Tile previews played as black tiles with sound while OLED-Care Mode was on (webOS 22 and newer): OLED-Care's black background is drawn over the preview. "Fix Black Tile Previews" now always runs while OLED-Care Mode is on, even if you turned it off, and what it clears now wins over OLED-Care's black, which some of OLED-Care's rules used to keep - https://github.com/NicholasBly/youtube-webos/issues/231. The first part is from @foxi69's fork
-
 + webOS 26 TVs upgraded from an older model (LG's Re:New program) were taken for the older webOS, because the user agent keeps the TV's build year. The firmware version is now checked too, and the newer of the two wins, so the webOS 25+ fixes (Force Max Quality's kickstart, the cast block) run on them. From @foxi69's fork
 
-## [0.8.6 build 2]
++ Settings are saved right away when the app goes to the background, and settings that can't be read no longer stop the app from starting
 
-## Fixed
-
-+ Tile previews that play sound over a black tile on webOS 22 and newer (an LG C2, C4 and CS among the reports): "Fix Black Tile Previews" (UI Tweaks, on by default, webOS 22 and newer only) clears whatever the page draws over the playing preview, so the picture shows through, and puts it back when the preview stops. Nothing changes on TVs whose previews already show. Turn it off if a preview looks wrong - and please report it either way - https://github.com/NicholasBly/youtube-webos/issues/221. From @foxi69's fix (foxi69/youtube-webos#156), ported by @valentinBoch in https://github.com/NicholasBly/youtube-webos/pull/229
-
-+ Watch Later and the other playlist pages no longer play a preview you can't see. YouTube sent a preview for each row there, which played full screen behind the page (sound only) and opened the video by itself after about 40 seconds. Focusing a row now plays nothing; OK opens the video as before, and Home, search and Subscriptions keep their previews - https://github.com/NicholasBly/youtube-webos/issues/227. From @foxi69's fork
-
-+ "Force Video Codec": with a codec pinned (AV1, VP9, AVC or HEVC), videos could be held at 480p30, because YouTube's player also asks the TV whether it handles a frame rate or a size and those questions were answered "no". They get the TV's real answer now, and only the plain codec questions are narrowed. Reported in https://github.com/NicholasBly/youtube-webos/pull/212 by @wakamex; this is @foxi69's narrower fix of the same bug
-
-+ Skip to Next/Previous Chapter lands on the chapter's real start. It worked the start out from the widths on the progress bar, which are a few seconds off, and on a long video the bar draws only some of the chapters, which put skips minutes off. The chapters' own start times are used now, with the old way as the fallback - https://github.com/NicholasBly/youtube-webos/issues/225 (point 3). From @foxi69's fork
-
-## [0.8.6 build 1]
-
-## Fixed
-
-+ SponsorBlock: changing a category's mode in the settings while its "Press Blue to skip" prompt was up left the prompt on screen, and the blue button still skipped the segment even when the category had just been set to "Show in Seek Bar" or "Disable". The prompt now follows the setting
-
-+ SponsorBlock: the "Press Blue to skip" prompt no longer shows twice for a moment when the video's duration is reported again while you are inside the segment
++ Homebrew Channel: the webOS 22+ version gets its own repo link (repo-webos22.json), so its Launch button and updates work - https://github.com/NicholasBly/youtube-webos/issues/230
 
 ## Performance
 
@@ -141,10 +115,6 @@ A big round of bug fixes from a full check of the code, the open issues and @fox
 ## Under the hood
 
 + New docs for contributors and AI agents: AGENTS.md (commands, rules, traps), docs/STATE-MACHINES.md (the states each feature keeps and the rules between them) and docs/PERFORMANCE.md (what the hot paths cost, how to measure, what was already tried)
-
-+ SponsorBlock's state rules are now checked after every step of every SponsorBlock test (tests/harness/invariants.cjs), which is how the two prompt bugs above were pinned down
-
-+ `npm run bench` also times the JSON.parse hook per setting and per kind of response (tests/bench/response-bench.cjs)
 
 ## [0.8.5] - 2026/11/13
 
