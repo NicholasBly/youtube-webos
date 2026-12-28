@@ -19,8 +19,11 @@ const t = report.check;
 // config.js, which builds its defaults from configOptions.
 const SOURCES = ['text.js', 'config-options.js', 'config.js'].map(CORE);
 
-/** A fresh sandbox with the given stored configuration (object or raw string). */
-function load(stored) {
+/**
+ * A fresh sandbox with the given stored configuration (object or raw string); `denied`: a storage
+ * that throws on every read, as one the page may not use does.
+ */
+function load(stored, denied) {
   const store = new Map();
   if (stored !== undefined) {
     store.set('ytaf-configuration', typeof stored === 'string' ? stored : JSON.stringify(stored));
@@ -29,7 +32,10 @@ function load(stored) {
   const writes = { n: 0 };
   const listeners = {};
   const localStorage = {
-    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    getItem(k) {
+      if (denied) throw new Error('SecurityError');
+      return store.has(k) ? store.get(k) : null;
+    },
     setItem: (k, v) => {
       if (k === 'ytaf-configuration') writes.n++;
       store.set(k, String(v));
@@ -48,7 +54,12 @@ function load(stored) {
     }
   });
   const warnings = [];
+  const listen = (type, fn) => {
+    (listeners[type] = listeners[type] || []).push(fn);
+  };
+  const document = { hidden: false, addEventListener: listen };
   const { sandbox, get } = loadSources(SOURCES, {
+    document,
     // The write debounce (200 ms) at a tenth.
     setTimeout: (cb, ms) => setTimeout(cb, ms / 10),
     clearTimeout,
@@ -66,18 +77,13 @@ function load(stored) {
       error() {}
     }),
     localStorage: storageProxy,
-    window: {
-      localStorage: storageProxy,
-      addEventListener(type, fn) {
-        (listeners[type] = listeners[type] || []).push(fn);
-      }
-    }
+    window: { localStorage: storageProxy, addEventListener: listen }
   });
-  /** The page fires `type` (pagehide, beforeunload). */
+  /** The page fires `type` (pagehide, beforeunload, visibilitychange). */
   const fire = (type) => {
     for (const fn of listeners[type] || []) fn();
   };
-  return { sb: sandbox, get, store, warnings, writes, fire };
+  return { sb: sandbox, get, store, warnings, writes, fire, document };
 }
 
 (async () => {
@@ -147,9 +153,22 @@ function load(stored) {
     t('corrupt storage falls back to the defaults', sb.configRead('enableAdBlock') === true);
   }
 
+  {
+    let sb = null;
+    try {
+      ({ sb } = load(undefined, true));
+    } catch {
+      // Reported below: the store must load all the same.
+    }
+    t(
+      'a storage that may not be read falls back to the defaults too',
+      !!sb && sb.configRead('enableAdBlock') === true
+    );
+  }
+
   // ---- writes, listeners and persistence ----------------------------------
   {
-    const { sb, store, warnings, writes, fire } = load(undefined);
+    const { sb, store, warnings, writes, fire, document } = load(undefined);
     const seen = [];
     sb.configAddChangeListener('enableOledCareMode', (evt) => seen.push(evt.detail));
     sb.configAddChangeListener('enableOledCareMode', () => {
@@ -222,6 +241,19 @@ function load(stored) {
       'and the debounce then writes nothing more',
       writes.n === before + 2,
       String(writes.n - before)
+    );
+
+    // The app sent to the background, which webOS may close without a pagehide.
+    sb.configWrite('uiTheme', 'classic-red');
+    fire('visibilitychange');
+    t('coming back to the foreground writes nothing', writes.n === before + 2);
+    document.hidden = true;
+    fire('visibilitychange');
+    t(
+      'going to the background writes a pending change at once',
+      writes.n === before + 3 &&
+        JSON.parse(store.get('ytaf-configuration')).uiTheme === 'classic-red',
+      `${writes.n - before} write(s)`
     );
 
     const cb = () => seen.push('late');

@@ -10,6 +10,7 @@ function getShelfTitle(shelf) {
   if (!shelf) return '';
   return (
     shelf.title?.runs?.[0]?.text ||
+    shelf.title?.simpleText ||
     shelf.headerRenderer?.shelfHeaderRenderer?.avatarLockup?.avatarLockupRenderer?.title?.runs?.[0]
       ?.text ||
     ''
@@ -21,8 +22,9 @@ function getShelfTitle(shelf) {
  *
  * The badge lives at, from an item in a shelf's item list:
  *   lockupViewModel.contentImage.thumbnailViewModel
- *     .overlays[].thumbnailBottomOverlayViewModel
- *     .badges[].thumbnailBadgeViewModel.badgeStyle
+ *     .overlays[].thumbnailBottomOverlayViewModel.badges[]
+ *     (or .overlays[].thumbnailOverlayBadgeViewModel.thumbnailBadges[])
+ *     .thumbnailBadgeViewModel.badgeStyle
  *
  * Both arrays are searched rather than indexed at [0]: a thumbnail carries
  * several overlays (duration, progress, badges) and their order is not
@@ -33,12 +35,12 @@ function getShelfTitle(shelf) {
  * the viewModel schema is swapped out again.
  */
 function isLiveItem(item) {
-  if (!item) return false;
-
   const overlays = item.lockupViewModel?.contentImage?.thumbnailViewModel?.overlays;
   if (Array.isArray(overlays)) {
     for (let i = 0; i < overlays.length; i++) {
-      const badges = overlays[i]?.thumbnailBottomOverlayViewModel?.badges;
+      const badges =
+        overlays[i]?.thumbnailBottomOverlayViewModel?.badges ||
+        overlays[i]?.thumbnailOverlayBadgeViewModel?.thumbnailBadges;
       if (!Array.isArray(badges)) continue;
       for (let b = 0; b < badges.length; b++) {
         if (badges[b]?.thumbnailBadgeViewModel?.badgeStyle === YT_CONSTANTS.BADGE_STYLE_LIVE) {
@@ -80,9 +82,14 @@ function isReelAd(item) {
   );
 }
 
-/** Whether an item is an ad slot or the home page masthead ad. */
+/** Whether an item is an ad: an ad slot, the home page masthead, a promoted shelf or an ad tile. */
 function hasAdRenderer(item) {
-  return !!(item.adSlotRenderer || item.tvMastheadRenderer);
+  return !!(
+    item.adSlotRenderer ||
+    item.tvMastheadRenderer ||
+    item.promoShelfRenderer ||
+    item.tileRenderer?.contentType === YT_CONSTANTS.CONTENT_TYPE_VIDEO_AD
+  );
 }
 
 /** Whether an item is one of the sign-in nudges shown to guests. */
@@ -95,7 +102,8 @@ function isGuestPrompt(item) {
 }
 
 /**
- * Whether an item is a Short: a Shorts tile, a reel item, or anything that opens the Shorts player.
+ * Whether an item is a Short: a Shorts tile, a reel item, a lockup of that type (search results), or
+ * anything that opens the Shorts player.
  */
 function isShortsItem(item) {
   const tile = item.tileRenderer;
@@ -109,6 +117,7 @@ function isShortsItem(item) {
   }
   return !!(
     item.reelItemRenderer ||
+    item.lockupViewModel?.contentType === YT_CONSTANTS.LOCKUP_TYPE_SHORT ||
     item.contentType === YT_CONSTANTS.CONTENT_TYPE_SHORTS ||
     item.onSelectCommand?.reelWatchEndpoint
   );
@@ -117,9 +126,10 @@ function isShortsItem(item) {
 /**
  * Whether an item (a tile, a lockup, a nudge) goes under the flags: the one
  * rule for items in a shelf, in a grid or continuation, and bare in a section
- * list.
+ * list. An empty place in a list stays as sent.
  */
 function shouldDropItem(item, flags) {
+  if (!item) return false;
   if (flags.enableAdBlock && (hasAdRenderer(item) || isReelAd(item))) return true;
   if (flags.hideGuestSignInPrompts && isGuestPrompt(item)) return true;
   if (flags.removeGlobalShorts && isShortsItem(item)) return true;
@@ -201,9 +211,9 @@ export function filterSectionList(contents, config, contextName = '', skipEmoji 
     const item = contents[i];
     let keepItem = true;
 
-    if (item.shelfRenderer) {
+    if (item && item.shelfRenderer) {
       keepItem = shelfSurvives(item, config, contextName, pass);
-    } else if (forEachItemList(item, filterNestedList, pass) === 0) {
+    } else if (!item || forEachItemList(item, filterNestedList, pass) === 0) {
       // A bare grid or horizontal list keeps its (filtered) place; anything
       // else is an item of its own.
       if (shouldDropItem(item, config)) keepItem = false;

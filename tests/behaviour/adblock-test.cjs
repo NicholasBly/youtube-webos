@@ -3,7 +3,7 @@
  * ad removal, Shorts removal, shelf-title removal, endcard and attestation
  * stripping, trackingParams blanking, emoji wrapping (whole sequences, and
  * the runs of an attributed string moved with its text), received actions and
- * endpoints in one body, the bounded search as a budget, and the guards that
+ * endpoints in one body, the rows under the player, the watch history's bare grid, the bounded search as a budget, and the guards that
  * must NOT fire. The Live filter and the guide
  * on pages of their own, and the hook's life as the switches change, are
  * adblock-lifecycle-test.cjs.
@@ -347,6 +347,36 @@ const pad = PAD; // keeps every payload over the 500-byte gate
     a.onResponseReceivedActions[0].appendContinuationItemsAction.continuationItems.length === 1
   );
 
+  // ---- ACTION: the appended items can be whole rows, with tiles inside ----
+  {
+    const appended = P(
+      nativeStringify({
+        responseContext: { _pad: pad },
+        onResponseReceivedActions: [
+          null,
+          {
+            appendContinuationItemsAction: {
+              continuationItems: [
+                shelfOf([keepTile, { adSlotRenderer: {} }, shortsTile], 'More for you'),
+                shelfOf([keepTile], 'Shorts'),
+                { adSlotRenderer: {} }
+              ]
+            }
+          }
+        ]
+      })
+    );
+    const rows =
+      appended.onResponseReceivedActions[1].appendContinuationItemsAction.continuationItems;
+    t(
+      'action: an appended row loses its ad and its Short, and a Shorts row goes whole',
+      rows.length === 1 &&
+        rows[0].shelfRenderer.content.horizontalListRenderer.items.length === 1 &&
+        !!rows[0].shelfRenderer.content.horizontalListRenderer.items[0].tileRenderer,
+      JSON.stringify(rows).slice(0, 300)
+    );
+  }
+
   // ---- a continuation or received actions beside the main content ----
   const nextWithCont = {
     responseContext: { _pad: pad },
@@ -577,6 +607,133 @@ const pad = PAD; // keeps every payload over the 500-byte gate
     ep.onResponseReceivedEndpoints[0].reloadContinuationItemsCommand.continuationItems.length === 1
   );
 
+  // ---- the ad, Short and live shapes newer builds of YouTube send ----
+  {
+    const lockup = (extra) => ({
+      lockupViewModel: Object.assign({ contentType: 'LOCKUP_CONTENT_TYPE_VIDEO' }, extra)
+    });
+    const badged = (overlay) =>
+      lockup({ contentImage: { thumbnailViewModel: { overlays: [null, overlay] } } });
+    const live = { thumbnailBadgeViewModel: { badgeStyle: 'THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE' } };
+    const shapes = {
+      'a promoted shelf among the items': { promoShelfRenderer: {} },
+      'a video ad tile': { tileRenderer: { contentType: 'TILE_CONTENT_TYPE_VIDEO_AD' } },
+      'a Short sent as a lockup': lockup({ contentType: 'LOCKUP_CONTENT_TYPE_SHORT' }),
+      'a live lockup, badge in the bottom overlay': badged({
+        thumbnailBottomOverlayViewModel: { badges: [live] }
+      }),
+      'a live lockup, badge in a badge overlay': badged({
+        thumbnailOverlayBadgeViewModel: { thumbnailBadges: [live] }
+      })
+    };
+    for (const label of Object.keys(shapes)) {
+      const out = P(nativeStringify(home([lockup(), shapes[label], keepTile])));
+      t(
+        `${label} goes, the videos beside it stay`,
+        rowItems(out).length === 2 && !!rowItems(out)[0].lockupViewModel,
+        JSON.stringify(rowItems(out)).slice(0, 200)
+      );
+    }
+    // The title as plain text rather than runs.
+    const simple = P(
+      nativeStringify(
+        browseResponse([
+          { shelfRenderer: { title: { simpleText: 'Top live games' } } },
+          { shelfRenderer: { title: { simpleText: 'Keep' } } }
+        ])
+      )
+    );
+    t(
+      'a shelf titled in simpleText is told by its title too',
+      sectionsOf(simple).length === 1,
+      'got ' + sectionsOf(simple).length
+    );
+  }
+
+  // ---- an empty place in a list does not stop the filter for the rest ----
+  {
+    const holes = P(
+      nativeStringify(
+        browseResponse([
+          null,
+          shelfOf([null, { adSlotRenderer: {} }, keepTile]),
+          { adSlotRenderer: {} }
+        ])
+      )
+    );
+    const sections = sectionsOf(holes);
+    const items = sections[1]?.shelfRenderer?.content.horizontalListRenderer.items || [];
+    t(
+      'null sections and items stay as sent, and the ads after them still go',
+      sections.length === 2 && items.length === 2 && !!items[1].tileRenderer,
+      JSON.stringify(sections).slice(0, 200)
+    );
+    const tabs = P(
+      nativeStringify({
+        responseContext: { _pad: pad },
+        contents: {
+          tvBrowseRenderer: {
+            content: {
+              tvSecondaryNavRenderer: {
+                sections: [
+                  {
+                    tvSecondaryNavSectionRenderer: {
+                      tabs: [
+                        null,
+                        {
+                          tabRenderer: {
+                            content: {
+                              sectionListRenderer: {
+                                contents: [shelfOf([{ adSlotRenderer: {} }, keepTile])]
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      })
+    ).contents.tvBrowseRenderer.content.tvSecondaryNavRenderer.sections[0]
+      .tvSecondaryNavSectionRenderer.tabs;
+    t(
+      'a null tab is passed over: the tab after it is still filtered',
+      tabs[1].tabRenderer.content.sectionListRenderer.contents[0].shelfRenderer.content
+        .horizontalListRenderer.items.length === 1
+    );
+  }
+
+  // ---- the watch history: a bare grid where the other pages have a section list ----
+  {
+    const history = P(
+      nativeStringify({
+        responseContext: { _pad: pad },
+        contents: {
+          tvBrowseRenderer: {
+            content: {
+              tvSurfaceContentRenderer: {
+                content: {
+                  gridRenderer: { items: [keepTile, shortsTile, { adSlotRenderer: {} }] }
+                }
+              }
+            }
+          }
+        }
+      })
+    );
+    const items =
+      history.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.gridRenderer.items;
+    t(
+      'history: the Shorts and ads in the bare grid go',
+      items.length === 1 && items[0].tileRenderer.style === 'TILE_STYLE_YTLR_DEFAULT',
+      'got ' + items.length
+    );
+  }
+
   // ---- a reviver is honoured on a body that is also filtered ----
   const revived = P(
     nativeStringify(
@@ -667,6 +824,31 @@ const pad = PAD; // keeps every payload over the 500-byte gate
       d.calls === 0,
       JSON.stringify(d)
     );
+  }
+
+  // ---- the rows under the player follow Ad Blocking, not the guest-prompt filter ----
+  {
+    const plain = createPage({
+      config: { removeGlobalShorts: true, hideGuestSignInPrompts: false },
+      raf: 'timeout'
+    });
+    const row = shelfOf([keepTile, { adSlotRenderer: {} }, shortsTile], 'Up next');
+    const under = plain.win.JSON.parse(
+      nativeStringify({
+        responseContext: { _pad: pad },
+        contents: {
+          singleColumnWatchNextResults: {
+            pivot: { sectionListRenderer: { contents: [row, { feedNudgeRenderer: {} }] } }
+          }
+        }
+      })
+    ).contents.singleColumnWatchNextResults.pivot.sectionListRenderer.contents;
+    t(
+      'next: with the guest-prompt filter off the rows under the player still lose ads and Shorts',
+      under[0].shelfRenderer.content.horizontalListRenderer.items.length === 1,
+      JSON.stringify(under[0]).slice(0, 200)
+    );
+    t('next: and the guest prompt stays, as its filter is off', under.length === 2);
   }
 
   // ---- only the thumbnail pass on: the content filters are not run at all ----
@@ -811,6 +993,62 @@ const pad = PAD; // keeps every payload over the 500-byte gate
         'an emoji that arrives as an escape is wrapped all the same',
         nativeStringify(title).indexOf('\u200B') !== -1,
         nativeStringify(title)
+      );
+    }
+    // On a Shorts page the player gets its responses unfiltered, but the emoji
+    // in them still need the rewrite (#74).
+    {
+      const shorts = createPage({
+        html: '<!doctype html><html><body class="WEB_PAGE_TYPE_SHORTS"><ytlr-app></ytlr-app></body></html>',
+        config: { removeGlobalShorts: true, enableLegacyEmojiFix: true },
+        raf: 'timeout'
+      });
+      const out = shorts.win.JSON.parse(
+        nativeStringify({
+          responseContext: { _pad: pad },
+          onResponseReceivedActions: [
+            {
+              appendContinuationItemsAction: {
+                continuationItems: [
+                  { commentThreadRenderer: { contentText: { simpleText: 'Nice \uD83D\uDE00' } } },
+                  shortsTile,
+                  { adSlotRenderer: {} }
+                ]
+              }
+            }
+          ],
+          frameworkUpdates: { mutations: [{ title: { simpleText: 'Hi \uD83D\uDE00' } }] }
+        })
+      );
+      const items =
+        out.onResponseReceivedActions[0].appendContinuationItemsAction.continuationItems;
+      t(
+        'on a Shorts page the emoji of a comment are wrapped',
+        nativeStringify(items[0]).indexOf('\u200B\uD83D\uDE00\u200C') !== -1,
+        nativeStringify(items[0])
+      );
+      t(
+        'on a Shorts page the emoji in frameworkUpdates are wrapped',
+        nativeStringify(out.frameworkUpdates).indexOf('\u200B\uD83D\uDE00\u200C') !== -1
+      );
+      t('on a Shorts page nothing is taken out', items.length === 3, 'got ' + items.length);
+    }
+    // The Shorts sequence itself, with Ad Blocking off: the emoji fix is a switch of its own.
+    {
+      const emojiOnly = createPage({
+        config: { enableAdBlock: false, enableLegacyEmojiFix: true },
+        raf: 'timeout'
+      });
+      const out = emojiOnly.win.JSON.parse(
+        nativeStringify({
+          responseContext: { _pad: pad },
+          entries: [{ title: { simpleText: 'Short \uD83D\uDE00' } }]
+        })
+      );
+      t(
+        'shorts sequence: emoji are wrapped with Ad Blocking off too',
+        nativeStringify(out.entries).indexOf('\u200B') !== -1,
+        nativeStringify(out.entries)
       );
     }
     {

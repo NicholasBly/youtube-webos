@@ -4,8 +4,9 @@ import { PROBE_TIMEOUT, PLACEHOLDER_MAX_BYTES, PLACEHOLDER_MAX_WIDTH } from './c
 import { QUALITY_NAMES, FLOOR_RANK, buildUrl } from './ladder.js';
 import { state } from './state.js';
 
-// A probe that learned nothing, unlike a miss: it ran out of time, or the
-// network failed. A missing rung is not an error: i.ytimg.com answers it with
+// A probe that learned nothing, unlike a miss: it ran out of time, the network
+// failed, or the server would not say (too many requests, an error of its
+// own). A missing rung is not an error: i.ytimg.com answers it with
 // a 404 carrying CORS headers, so a HEAD reads its status and an image loads
 // its grey placeholder (measured in Chromium); an error only comes when the
 // request never got an answer.
@@ -31,10 +32,11 @@ function headExists(url) {
 
     /**
      * A 2xx answer: whether the file is bigger than YouTube's grey placeholder (null when the size
-     * is not given); anything else is missing.
+     * is not given); a 404: missing; anything else is no answer.
      */
     xhr.onload = () => {
-      if (xhr.status < 200 || xhr.status >= 300) return resolve(false);
+      if (xhr.status === 404) return resolve(false);
+      if (xhr.status < 200 || xhr.status >= 300) return resolve(UNKNOWN);
       const length = parseInt(xhr.getResponseHeader('Content-Length'), 10);
       resolve(isNaN(length) ? null : length > PLACEHOLDER_MAX_BYTES);
     };

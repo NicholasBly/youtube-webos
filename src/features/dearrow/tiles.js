@@ -6,6 +6,10 @@
 // from that response (scrolling, coming back to a page). YouTube keeps
 // parsed responses and renders cached pages from them, so what each tile had
 // is recorded once and can be put back.
+//
+// Two kinds of video tile: the tileRenderer of most pages, and the
+// lockupViewModel of the search results and some rows (webOS 25, 2026-11). The
+// badge goes on the first only, whose metadata lines it joins.
 import { configRead } from '../../core/config.js';
 import { TILES_PER_VIDEO, SCAN_MAX_DEPTH, SCAN_MAX_NODES, BADGE_MARK } from './constants.js';
 import { videos } from './state.js';
@@ -22,9 +26,10 @@ const SKIP_KEYS = {
   trackingParams: true
 };
 
-// tile -> what YouTube had in it: { title, simpleText, runs, thumbnail,
-// thumbnails, items, badge }; `items` and `badge` are the metadata line the
-// DeArrow badge went into and the badge itself, while it is there.
+// tile -> what YouTube had in it: { title, simpleText, runs, content,
+// thumbnail, listKey, thumbnails, items, badge }; `items` and `badge` are the
+// metadata line the DeArrow badge went into and the badge itself, while it is
+// there.
 const originals = new WeakMap();
 
 // The metadata badge YouTube draws "4K", "HD" or "CC" with, as first seen in
@@ -39,12 +44,32 @@ function parseDuration(text) {
   return text.split(':').reduce((total, part) => total * 60 + Number(part), 0);
 }
 
+/** The video tile `node` holds (a tileRenderer or a lockupViewModel), or null. */
+function videoTileOf(node) {
+  const tile = node.tileRenderer || node.lockupViewModel;
+  if (!tile || typeof tile.contentId !== 'string') return null;
+  const type = tile.contentType;
+  return type === 'TILE_CONTENT_TYPE_VIDEO' || type === 'LOCKUP_CONTENT_TYPE_VIDEO' ? tile : null;
+}
+
+/** A tile's title object ({ simpleText } or { runs }, { content } on a lockup), or null. */
+const titleOf = (tile) =>
+  tile.metadata?.tileMetadataRenderer?.title ||
+  tile.metadata?.lockupMetadataViewModel?.title ||
+  null;
+
+/** The object that holds a tile's thumbnails (`thumbnails`, `sources` on a lockup), or null. */
+const thumbnailOf = (tile) =>
+  tile.header?.tileHeaderRenderer?.thumbnail ||
+  tile.contentImage?.thumbnailViewModel?.image ||
+  null;
+
 /** What YouTube sent for a tile: its title, its thumbnail URL and its length in seconds. */
 function readTile(tile) {
-  const title = tile.metadata?.tileMetadataRenderer?.title;
-  const header = tile.header?.tileHeaderRenderer;
+  const title = titleOf(tile);
+  const thumbnail = thumbnailOf(tile);
   let duration = null;
-  const overlays = header?.thumbnailOverlays;
+  const overlays = tile.header?.tileHeaderRenderer?.thumbnailOverlays;
   if (Array.isArray(overlays)) {
     for (let i = 0; i < overlays.length && duration === null; i++) {
       duration = parseDuration(overlays[i]?.thumbnailOverlayTimeStatusRenderer?.text?.simpleText);
@@ -53,11 +78,12 @@ function readTile(tile) {
   let original = null;
   if (title) {
     if (typeof title.simpleText === 'string') original = title.simpleText;
+    else if (typeof title.content === 'string') original = title.content;
     else if (Array.isArray(title.runs)) original = title.runs.map((r) => r.text).join('');
   }
   return {
     original,
-    originalThumb: header?.thumbnail?.thumbnails?.[0]?.url ?? null,
+    originalThumb: (thumbnail?.thumbnails || thumbnail?.sources)?.[0]?.url ?? null,
     duration
   };
 }
@@ -122,14 +148,17 @@ function badgeSlot(lists) {
 function originalOf(tile) {
   let rec = originals.get(tile);
   if (rec) return rec;
-  const title = tile.metadata?.tileMetadataRenderer?.title || null;
-  const thumbnail = tile.header?.tileHeaderRenderer?.thumbnail || null;
+  const title = titleOf(tile);
+  const thumbnail = thumbnailOf(tile);
+  const listKey = thumbnail && thumbnail.sources ? 'sources' : 'thumbnails';
   rec = {
     title,
     simpleText: title ? title.simpleText : undefined,
     runs: title ? title.runs : undefined,
+    content: title ? title.content : undefined,
     thumbnail,
-    thumbnails: thumbnail ? thumbnail.thumbnails : null,
+    listKey,
+    thumbnails: thumbnail ? thumbnail[listKey] : null,
     items: null,
     badge: null
   };
@@ -140,6 +169,10 @@ function originalOf(tile) {
 /** Puts YouTube's own title back into a tile. */
 function restoreTitle(rec) {
   if (!rec.title) return;
+  if (rec.content !== undefined) {
+    rec.title.content = rec.content;
+    return;
+  }
   if (rec.simpleText === undefined) delete rec.title.simpleText;
   else rec.title.simpleText = rec.simpleText;
   if (rec.runs) rec.title.runs = rec.runs;
@@ -163,8 +196,12 @@ function applyToTile(tile, video) {
   const rec = originalOf(tile);
   if (rec.title) {
     if (video.title) {
-      rec.title.simpleText = video.title;
-      delete rec.title.runs;
+      if (rec.content !== undefined) {
+        rec.title.content = video.title;
+      } else {
+        rec.title.simpleText = video.title;
+        delete rec.title.runs;
+      }
       video.shownTitle = video.title;
     } else {
       restoreTitle(rec);
@@ -172,10 +209,10 @@ function applyToTile(tile, video) {
   }
   if (rec.thumbnail) {
     if (video.thumb) {
-      rec.thumbnail.thumbnails = [{ url: video.thumb, width: 1280, height: 720 }];
+      rec.thumbnail[rec.listKey] = [{ url: video.thumb, width: 1280, height: 720 }];
       video.shownThumb = video.thumb;
     } else {
-      rec.thumbnail.thumbnails = rec.thumbnails;
+      rec.thumbnail[rec.listKey] = rec.thumbnails;
     }
   }
   // Only for what the community submitted: with the Random frame fallback
@@ -210,7 +247,7 @@ export function unpatchResponses() {
       const rec = originals.get(tile);
       if (!rec) continue;
       restoreTitle(rec);
-      if (rec.thumbnail) rec.thumbnail.thumbnails = rec.thumbnails;
+      if (rec.thumbnail) rec.thumbnail[rec.listKey] = rec.thumbnails;
       removeBadge(rec);
       originals.delete(tile);
     }
@@ -242,24 +279,22 @@ export function patchResponseTiles(data) {
     const depth = nodes[index++];
     if (depth > SCAN_MAX_DEPTH) continue;
 
-    const tile = node.tileRenderer;
-    if (
-      tile &&
-      tile.contentType === 'TILE_CONTENT_TYPE_VIDEO' &&
-      typeof tile.contentId === 'string'
-    ) {
+    const tile = videoTileOf(node);
+    if (tile) {
       if (!badgeLearned) learnBadge(lineItemLists(tile));
       const videoId = tile.contentId;
       let video = videos.get(videoId);
       if (!video) {
         const info = readTile(tile);
         video = {
+          id: videoId,
           original: info.original,
           originalThumb: info.originalThumb,
           duration: info.duration,
           raw: null,
           fetched: false,
           fetching: null,
+          failures: 0,
           title: null,
           thumb: null,
           resolved: false,

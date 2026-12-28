@@ -15,6 +15,7 @@ export const SELECTORS = {
   WATCH_PAGE_CLASS: 'WEB_PAGE_TYPE_WATCH',
   SHORTS_PAGE_CLASS: 'WEB_PAGE_TYPE_SHORTS',
   SEARCH_PAGE_CLASS: 'WEB_PAGE_TYPE_SEARCH',
+  BROWSE_PAGE_CLASS: 'WEB_PAGE_TYPE_BROWSE',
   ACCOUNT_SELECTOR: 'WEB_PAGE_TYPE_ACCOUNT_SELECTOR',
 
   // The app and the player
@@ -25,12 +26,14 @@ export const SELECTORS = {
   WATCH_PLAYER: 'ytlr-watch-default',
   // Older player root, tried when PLAYER_ID is not on the page.
   HTML5_PLAYER_FALLBACK: '.html5-video-player',
-  THUMBNAIL_TILE: 'ytlr-thumbnail-details',
-  // A tile of a shelf or grid, and the title text inside one (DeArrow).
-  TILE: 'ytlr-tile-renderer',
+  // A tile of a shelf or grid, and the title text inside one (DeArrow): the older
+  // kind, and the lockup (search results and some rows on webOS 25, 2026-11).
+  TILE: 'ytlr-tile-renderer, yt-lockup-view-model',
   TILE_METADATA: 'ytlr-tile-metadata-renderer',
-  TILE_TITLE: 'ytlr-tile-metadata-renderer yt-formatted-string',
-  // Everything that can carry a thumbnail image; thumbnail-quality rescans these.
+  TILE_TITLE:
+    'ytlr-tile-metadata-renderer yt-formatted-string, yt-lockup-metadata-view-model > yt-core-attributed-string',
+  // Everything that can carry a thumbnail image (thumbnail-quality rescans these, DeArrow
+  // finds a tile's by them): the older tile's, the page behind them, the lockup's.
   THUMBNAIL_NODES: 'ytlr-thumbnail-details, ytlr-surface-page, thumbnail image',
   // The elements whose text can hold emoji, as localName values (emoji-font).
   TEXT_HOST_TAGS: ['yt-formatted-string', 'yt-core-attributed-string'],
@@ -77,7 +80,10 @@ export const SELECTORS = {
     'ytlr-engagement-panel-section-list-renderer, ytlr-engagement-panel-title-header-renderer',
   VIRTUAL_LIST: 'yt-virtual-list',
 
-  // Buttons under the video, candidates in the order they are tried
+  // Buttons under the video. Each has its data on its renderer, which says what
+  // it does in any language (ui/shortcuts/panels.js); the labels and classes
+  // below are tried after that, in the order given.
+  PLAYER_ACTION_BUTTONS: 'ytlr-player-actions-container ytlr-button-renderer',
   BUTTON_CONTAINER: 'yt-button-container',
   BUTTON_SHELLS: 'yt-button-container, ytlr-button',
   COMMENTS_BUTTONS: [

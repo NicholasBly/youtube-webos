@@ -10,7 +10,7 @@ Modules: [features/emoji-font/index.js](#mod-index-js), [features/emoji-font/log
 
 > Legacy Emoji Fix (webOS 3 and 4): swaps the emoji the adblock text pass wrapped in sentinel characters for twemoji images. This file follows the setting and the page.
 
-41 lines · imports [core/webos.js](core.md#mod-webos-js), [core/config.js](core.md#mod-config-js), [features/emoji-font/observer.js](#mod-observer-js) · imported by [userScript.js](app.md#mod-userscript-js)
+48 lines · imports [core/webos.js](core.md#mod-webos-js), [core/config.js](core.md#mod-config-js), [features/emoji-font/observer.js](#mod-observer-js) · imported by [userScript.js](app.md#mod-userscript-js)
 
 **At load:**
 
@@ -19,11 +19,16 @@ Modules: [features/emoji-font/index.js](#mod-index-js), [features/emoji-font/log
 - **Events:** listens to `ytaf-page-update`
 
 <a id="fn-index-js-linknotofonts"></a>
-**`linkNotoFonts()`** · function · L19–24
+**`linkNotoFonts()`** · function · L21–31
 
-Links Google's Noto Sans Arabic and Math stylesheet, the fonts emoji-font.css falls back to for characters webOS 3/4 cannot draw.
+Links Google's Noto Sans Arabic and Math stylesheet, the fonts emoji-font.css falls back to for characters webOS 3/4 cannot draw. For print until it has arrived: while a stylesheet that applies is on its way, webOS 3's engine draws nothing new, so Home stayed empty until Google Fonts had answered (or, with it blocked in the network, until the request gave up).
 
 - **Called by:** [at load](#mod-index-js)
+
+<a id="fn-index-js-linknotofonts-link-onload"></a>
+**`linkNotoFonts.link.onload()`** · assigned · L26–28
+
+The stylesheet has arrived: it applies from here on.
 
 <a id="mod-log-js"></a>
 

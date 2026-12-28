@@ -71,6 +71,8 @@ const configs = [
     rules: {
       // Everything logs through core/log.js, which has the runtime switch.
       'no-console': 'error',
+      // An invisible character is written as its escape, inside strings too.
+      'no-irregular-whitespace': ['error', { skipStrings: false }],
       // A relative import names its file, as an ES module import does in the
       // browser: webpack adds no extension and no index.js to them either.
       'no-restricted-imports': [

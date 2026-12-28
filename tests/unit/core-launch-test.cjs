@@ -115,8 +115,29 @@ const t = report.check;
 
     u = loadLaunch().launch({ contentTarget: 'https://www.youtube.com/tv?v=abc&t=5#/watch' });
     t(
-      'a full same-origin URL replaces the launch URL as it is: its query and hash, no env flags',
-      u.href === 'https://www.youtube.com/tv?v=abc&t=5#/watch' && !hasEnv(u),
+      'a full same-origin URL keeps its own query and hash, and gets the env flags after them',
+      u.href.indexOf('https://www.youtube.com/tv?v=abc&t=5&env_') === 0 &&
+        u.hash === '#/watch' &&
+        hasEnv(u),
+      u.href
+    );
+    u = loadLaunch().launch({ contentTarget: 'https://www.youtube.com/tv?env_enableVoice=0' });
+    t(
+      'a flag such a URL sets itself is kept, once',
+      u.searchParams.getAll('env_enableVoice').join() === '0',
+      u.href
+    );
+    // LG's voice search on webOS 26 fills its address with "v=<id>".
+    u = loadLaunch().launch({ contentTarget: 'https://www.youtube.com/tv?v=v=dQw4w9WgXcQ&t=5' });
+    t(
+      'a doubled v=v= inside such a URL is trimmed to one, the rest kept',
+      u.searchParams.getAll('v').join() === 'dQw4w9WgXcQ' && u.searchParams.get('t') === '5',
+      u.href
+    );
+    u = loadLaunch().launch({ contentTarget: 'https://www.youtube.com/tv?v=abc&theme=k' });
+    t(
+      'theme=k in such a URL leaves the env flags out too',
+      ENV.every((k) => !u.searchParams.has(k)) && u.searchParams.get('v') === 'abc',
       u.href
     );
     u = loadLaunch().launch({ contentTarget: 'https://evil.example/tv?v=abc' });

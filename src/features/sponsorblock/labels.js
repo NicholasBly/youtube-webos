@@ -201,7 +201,8 @@ function buildCss(segments, duration) {
     }
   }
 
-  if (configRead('sbShowTimeWithSkips') && duration > 0 && !isNaN(duration)) {
+  // A live stream's duration is Infinity: nothing to subtract from.
+  if (configRead('sbShowTimeWithSkips') && duration > 0 && isFinite(duration)) {
     const skipped = skippableSeconds(segments, duration);
     // Nothing to remove means nothing worth saying - the bracketed figure would
     // just repeat the duration already next to it.

@@ -33,10 +33,15 @@ export function isTrusted(entry) {
 function formatTitle(title, isCustom) {
   const supported = titleFormattingSupported;
   const formatting = supported ? FORMATTING[configRead('dearrowTitleFormatting')] : undefined;
+  const mode = formatting === undefined ? TitleFormatting.Disable : formatting;
+  // Fancy letters come as plain ones each followed by a zero-width space (math-letters.js),
+  // through which the formatter's word lists ("a", "the", "I") would not match. A formatted
+  // title replaces the whole text, so it needs no spaces to keep its length.
+  if (mode !== TitleFormatting.Disable) title = title.replace(/\u200B/g, '');
   return formatTitleInternal(
     title,
     isCustom,
-    formatting === undefined ? TitleFormatting.Disable : formatting,
+    mode,
     supported && !!configRead('dearrowCleanEmojis')
   );
 }

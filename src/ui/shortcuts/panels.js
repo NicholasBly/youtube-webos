@@ -12,6 +12,26 @@ import { getReturnDislike } from '../../features/return-dislike/bootstrap.js';
 import { SELECTORS } from '../../core/selectors.js';
 import { log } from './log.js';
 
+/**
+ * The button under the player whose renderer data `matches`, or null: found by what it does, not by
+ * its label or classes, which change with YouTube's language and builds (in Hungarian on webOS 25
+ * no selector matched one). From foxi69's fork.
+ */
+function findActionButton(matches) {
+  const renderers = document.querySelectorAll(SELECTORS.PLAYER_ACTION_BUTTONS);
+  for (let i = 0; i < renderers.length; i++) {
+    const data = renderers[i].__instance?.props?.data;
+    if (data && matches(data)) return renderers[i].querySelector(SELECTORS.BUTTON_SHELLS);
+  }
+  return null;
+}
+
+/** The name of a button's icon ('COMMENT', 'BOOKMARK_BORDER'), '' without one. */
+const iconOf = (data) => data.icon?.iconType || '';
+
+/** The id of the side panel a button opens. */
+const panelOf = (data) => data.command?.changeEngagementPanelVisibilityAction?.targetId;
+
 /** The first element a candidate selector finds, in the order given (a key press, a few lookups). */
 function firstMatch(selectors) {
   for (let i = 0; i < selectors.length; i++) {
@@ -49,7 +69,10 @@ function togglePanelButton({ button, name, isOpen = isEngagementPanelVisible, on
  * available.
  */
 export function toggleComments() {
-  const target = firstMatch(SELECTORS.COMMENTS_BUTTONS);
+  const target =
+    findActionButton(
+      (data) => iconOf(data) === 'COMMENT' || panelOf(data) === 'comment-item-section'
+    ) || firstMatch(SELECTORS.COMMENTS_BUTTONS);
   const button = target ? target.closest(SELECTORS.BUTTON_SHELLS) : null;
   if (button) {
     togglePanelButton({ button, name: 'Comments' });
@@ -68,8 +91,10 @@ export function toggleComments() {
   announcePressed(chat, 'Live Chat');
 }
 
-/** The description button, by its label text, else the generic text button. */
+/** The description button: by the panel it opens, by its label text, else the generic text button. */
 function findDescriptionButton() {
+  const button = findActionButton((data) => panelOf(data) === 'video-description-ep-identifier');
+  if (button) return button;
   const candidates = document.querySelectorAll(SELECTORS.DESCRIPTION_LABEL);
   for (let i = 0; i < candidates.length; i++) {
     if (candidates[i].textContent.trim() === 'Description') {
@@ -103,7 +128,9 @@ export function toggleDescription() {
 
 /** Opens or closes the Save (Watch Later, playlists) dialog. */
 export function saveToPlaylist() {
-  const el = firstMatch(SELECTORS.SAVE_BUTTONS);
+  const el =
+    findActionButton((data) => iconOf(data).indexOf('BOOKMARK') === 0) ||
+    firstMatch(SELECTORS.SAVE_BUTTONS);
   // The match can be the icon inside the button: its button container is the one clicked.
   const button = el && el.tagName === 'YT-ICON' ? el.closest(SELECTORS.BUTTON_CONTAINER) : el;
   togglePanelButton({

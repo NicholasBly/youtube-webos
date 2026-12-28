@@ -27,7 +27,7 @@ html.ytaf-oled .ytLrAnimatedOverlayContainer,
 html.ytaf-oled .ZghAqf,
 html.ytaf-oled .RAE3Re .AmQJbe,
 html.ytaf-oled .tVp1L,
-html.ytaf-oled .app-quality-root .DnwJH,
+html.ytaf-oled .DnwJH,
 html.ytaf-oled .qRdzpd.stQChb .TYE3Ed,
 html.ytaf-oled .k82tDb {
   background-color: #000 !important;
@@ -51,12 +51,13 @@ html.ytaf-oled ytlr-surface-page {
   background-image: none !important;
   background-color: #000 !important;
 }
-html.ytaf-oled.ytaf-oled-transparent-shelf .app-quality-root .UGcxnc .dxLAmd,
-html.ytaf-oled.ytaf-oled-transparent-shelf .app-quality-root .UGcxnc .Dc2Zic .JkDfAc {
+html.ytaf-oled.ytaf-oled-transparent-shelf .UGcxnc .dxLAmd,
+html.ytaf-oled.ytaf-oled-transparent-shelf .UGcxnc .Dc2Zic .JkDfAc {
   background-color: rgba(0, 0, 0, 0) !important;
 }
 
-/* Fix Multiline Titles */
+/* Fix Multiline Titles: for the black boxes of YouTube's low-memory look, so
+   only with Remove Black Text Boxes off (features/app-quality-fix.js). */
 html.ytaf-fix-titles .app-quality-root .SK1srf .WVWtef,
 html.ytaf-fix-titles .app-quality-root .SK1srf .niS3yd {
   padding-bottom: 0.37vh !important;
@@ -106,9 +107,11 @@ html.ytaf-remove-borders .ltewod {
 /* The player shadow overlays: laid out and tinted here, always on. Any
    element with the shadow idomkey, as in 0.8.4: a rule that is never toggled
    costs little, and a tag in front would miss a shadow YouTube draws as
-   something other than a div. */
-body .ytLrWatchDefaultShadow,
-body [idomkey='shadow'] {
+   something other than a div. Not one YouTube has hidden, with its own class
+   or inline: laid out all the same, it stayed over the video as a dark layer
+   (the likely cause of #178). */
+body .ytLrWatchDefaultShadow:not(.zylon-hidden):not([style*='display: none']),
+body [idomkey='shadow']:not(.zylon-hidden):not([style*='display: none']) {
   display: block !important;
   height: 100% !important;
   width: 100% !important;

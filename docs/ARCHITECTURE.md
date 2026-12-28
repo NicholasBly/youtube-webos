@@ -11,8 +11,15 @@ opening the project for the first time.
   per folder in [codemap/](codemap/), the same data as JSON in
   [codemap.json](codemap.json). `npm run codemap` rebuilds it; `npm test`
   fails while it is out of date.
+- **[STATE-MACHINES.md](STATE-MACHINES.md)** names the states the code keeps
+  in plain fields (the per-video handlers, the progress bar watch, the probe
+  scheduler, the panel), what moves between them and the rules that hold.
+- **[PERFORMANCE.md](PERFORMANCE.md)** is what the hot paths cost, how to
+  measure a change before and after, and what was tried and set aside.
 - **[DEPENDENCIES.md](DEPENDENCIES.md)** covers the npm packages, how to update
   them safely, and the security status.
+- **[../AGENTS.md](../AGENTS.md)** is the short entry point for an AI agent
+  (or a new contributor): the commands, the rules and the traps.
 
 ## Two scripts, two builds
 
@@ -49,6 +56,7 @@ A module imported by name gets a stand-in with the same exports
 | `features/video-quality/kickstart.js` | `kickstart-absent.js` | in (webOS 25) |
 | `features/playback-speed/` (and `vendor/playback-speed/`) | `playback-speed-absent.js` | in (needs WebCodecs: webOS 23 and newer) |
 | `features/dearrow/formatter.js` (and `vendor/dearrow/`) | `formatter-absent.js` (48 KiB there, and only webOS 5/6 could use it) | in |
+| `features/preview-cover.js` (Fix Black Tile Previews) | `preview-cover-absent.js` (reported on webOS 22 and newer only) | in |
 | `dev/perf-mon.js` | out unless `--env perf` | out unless `--env perf` |
 
 `babel.config.js` has one branch per build (`envName` legacy or modern). There
@@ -78,9 +86,10 @@ feature module registers its listeners while it is imported:
 flowchart TD
   A[polyfills.js<br/>legacy only] --> B[dev/perf-mon.js<br/>perf builds only]
   B --> C[whatwg-fetch<br/>legacy only]
-  C --> D[feature modules imported<br/>return-dislike, video-quality, ui, sponsorblock,<br/>emoji-font, screensaver-fix, comments-fix, watch,<br/>lang-settings-fix: each registers its listeners]
+  C --> D[feature modules imported<br/>return-dislike, video-quality, ui, sponsorblock,<br/>emoji-font, screensaver-fix, app-quality-fix,<br/>preview-cover, comments-fix, watch,<br/>lang-settings-fix: each registers its listeners]
   D --> E[global hooks installed<br/>JSON.parse, JSON.stringify, codec hooks,<br/>buffer limit on webOS 3/4]
-  E --> F[initLogoStyle, startTrackingBlock]
+  E --> E2[the first home screen, asked for before the hooks,<br/>filtered: adblock/early-browse.js]
+  E2 --> F[initLogoStyle, startTrackingBlock]
   F --> G[launch params: account-selector bypass<br/>webOSRelaunch listener]
   G --> H[webOS 25: cast wake-up block]
 ```
@@ -92,7 +101,11 @@ flowchart TD
 3. **The feature modules.** Importing one registers its page and setting
    listeners; the order of these imports is the order those listeners run in.
 4. **The global hooks**, once every module has loaded (the codec filter runs
-   inside the parse hook, so it must exist first).
+   inside the parse hook, so it must exist first). YouTube's page asks for Home
+   from an inline script that runs before webOS injects this one, so that one
+   answer never went through the hook: `adblock/early-browse.js` puts it
+   through when it is still on its way, and has YouTube load Home once more
+   when it was already drawn (after switching accounts).
 5. **Launch handling**: the account-selector bypass for a launch with
    parameters, and the `webOSRelaunch` listener (the app was opened again while
    running, for example from a voice search). A relaunch without a target
@@ -109,11 +122,11 @@ and the browser:
 
 | Hook | Installed by | Used for |
 | --- | --- | --- |
-| `JSON.parse` | `features/adblock/parse-hook.js` | Every InnerTube response YouTube parses: ad removal, the Shorts/Live/shelf filters, endcards, Load Rows Ahead, the codec filter, thumbnail upgrades, DeArrow, the emoji wrap; and, with Playback Speed on, YouTube's Speed button. |
+| `JSON.parse` | `features/adblock/parse-hook.js` | Every InnerTube response YouTube parses: ad removal, the Shorts/Live/shelf filters, endcards, Load Rows Ahead, the codec filter, the playlist rows' previews, thumbnail upgrades, DeArrow, the emoji wrap; and, with Playback Speed on, YouTube's Speed button. |
 | `JSON.stringify` | `features/adblock/stringify-hook.ts` | Outgoing player requests: marks them `isInlinePlaybackNoAd` while Ad Blocking is on. |
 | `window.fetch` | `hooks/fetch.ts` (`FetchRegistry`) | Listeners can see and cancel requests: Tracking Block cancels telemetry. Without listeners the original fetch is called directly. |
 | `window.fetch` (second wrapper) | `features/block-webos-cast.ts` | webOS 25: fails the request that wakes the cast receiver. A plain string check, not a registry listener, so other requests stay on the fast path. |
-| `XMLHttpRequest.prototype.open/send` | `features/adblock/tracking-block.js` | Tracking Block: telemetry XHRs go to an empty `data:` URL. |
+| `XMLHttpRequest.prototype.open/send` | `features/adblock/tracking-block.js` | Tracking Block: telemetry XHRs go to an empty answer (a Blob URL: `data:` fails on webOS 3 to 5). |
 | `resolveCommand` on YouTube's app object | `hooks/resolve-command.ts` | `features/lang-settings-fix.ts`: a language change in YouTube's settings is written to the `PREF` cookie and the page reloads, which the TV app does not do by itself. |
 | `MediaSource.isTypeSupported`, `HTMLMediaElement.prototype.canPlayType` | `features/force-codec/hooks.js` | Force Video Codec: declines the codecs the setting rules out. |
 | `MediaSource.prototype.addSourceBuffer`, `SourceBuffer.prototype.appendBuffer`, `URL.createObjectURL` | `hooks/buffer-limit.js` | webOS 3/4: trims already-played video from the buffers so the TV does not run out of memory. |
@@ -132,14 +145,16 @@ flowchart TD
   P[JSON.parse text] --> S{string of 500+ chars?}
   S -- no --> N[native parse, return]
   S -- yes --> T[Tracking Block on: blank trackingParams in the text]
-  T --> Q[native parse]
+  T --> T2[Force Max Quality on: a preview that opens its video<br/>has it loaded, not carried on, in the text]
+  T2 --> M[webOS 5+: fancy letters to plain ones in the text]
+  M --> Q[native parse]
   Q --> Q2[Playback Speed on: switch on YouTube's Speed button]
   Q2 --> R{InnerTube response?<br/>responseContext, playerResponse<br/>or continuationContents}
   R -- no --> X[return]
   R -- yes --> F[filterResponse]
   F --> F1[codec filter, if Force Video Codec is set]
   F1 --> F2[detect the response type<br/>core/innertube.js SCHEMA_REGISTRY]
-  F2 --> F3[Load Rows Ahead, if on]
+  F2 --> F3[Load Rows Ahead, if on;<br/>playlist rows lose their preview, always]
   F3 --> F4{any filter on?}
   F4 -- no --> X
   F4 -- yes --> F5[content filters: by schema, else the fallback search,<br/>else the guide's nav entries]
@@ -149,6 +164,19 @@ flowchart TD
 
 The switches it reads are one snapshot (`features/adblock/flags.js`),
 recomputed when a setting changes rather than read on every parse.
+
+A pass that would walk the parsed response asks the JSON text first whether
+there is anything for it to find, with one native scan (`indexOf` or a
+character class), since a walk costs about as much as the parse itself:
+
+| Pass | Asks the text for | Skips |
+| --- | --- | --- |
+| Tracking Block (`text-fixes.js`) | `"trackingParams"` | the rewrite of the text |
+| Previews that open their video (`text-fixes.js`, with Force Max Quality) | `"forceSeamlessAutotransition"` | the rewrite of the text |
+| Fancy letters (`features/math-letters.js`, webOS 5+) | the lead unit `\uD835` of U+1D400-1D7FF | the rewrite of the text |
+| Legacy emoji fix (`emoji-wrap.js` `mayNeedEmojiWork`) | an emoji, a sentinel, or either as a `\u` escape | the emoji walk of every item |
+| DeArrow (`dearrow/index.js` `applyDeArrow`) | `"tileRenderer"`, `"lockupViewModel"` (the newer tiles) | the walk for tiles |
+| Thumbnail fallback scan (`thumbnail-quality/dispatch.js` `worthScanning`) | `i.ytimg.com`, and only when a scan is about to run | the bounded scans |
 
 ## Pages, videos and the player
 
@@ -171,6 +199,11 @@ recomputed when a setting changes rather than read on every parse.
   keep-alive, the chapter skip). Those events carry `SYNTHETIC_KEY_FLAG`, so
   the shortcut router and the panel ignore them.
 
+- **The TV itself**: `features/screensaver-fix/tv-power.js` asks webOS's power
+  service, through `PalmServiceBridge`, to be told before each screensaver, and
+  holds it off while a video plays. The one call to a TV service; best effort,
+  as a TV may refuse it.
+
 ## Settings
 
 - `core/config-options.js` declares every setting: key, default, label. The
@@ -185,6 +218,9 @@ recomputed when a setting changes rather than read on every parse.
   (`ui/styles/html-classes.js`: `ytaf-theme-red`, `ytaf-oled`,
   `ytaf-remove-borders` for Liquid Glass, `ytaf-fix-titles`) that the
   stylesheets select on, so a change of setting is one class toggle.
+- `ytaf-quality-stripped` on `<html>` is no setting's own class: it is there
+  while Remove Black Text Boxes has taken YouTube's low-memory class off
+  `<body>` (`features/app-quality-fix.js`).
 - A setting from an older build that this one does not have is dropped on the
   next write (`buildConfig`).
 
@@ -220,8 +256,9 @@ re-renders.
   only while diagnostics are on: `localStorage['ytaf-debug'] = '1'` (survives
   restarts) or `window.__ytaf_debug__ = true` (set in the TV's web inspector).
 - **Counters** on `window` for the web inspector: `__ytafAdblockStats`,
-  `__ytafThumbStats`, `__ytafQualityStats`, `__ytafContinuationStats` and, on
-  webOS 3/4 with diagnostics on, `__ytafBufferStats`.
+  `__ytafThumbStats`, `__ytafQualityStats`, `__ytafContinuationStats`,
+  `__ytafDeArrowStats` and, on webOS 3/4 with diagnostics on,
+  `__ytafBufferStats`.
 - **perf-mon** (`npm run build:perf` / `build:perf:modern`): timings of every
   hook and feature, in an on-screen panel (press 0 three times) and in
   `window.__PERF` (`__PERF.help()` lists the API).
@@ -234,6 +271,10 @@ and look for breaks of them when optimising:
 - **Hot paths** (the parse and stringify hooks, focus listeners, the
   SponsorBlock time listener) return early for the common case, before any
   allocation or DOM query.
+- **Ask the text before walking the tree**: a pass over a parsed response
+  that looks for one kind of thing first checks, with a native scan of the
+  JSON text, that the response holds any (the table under "How a response
+  goes through the parse hook").
 - **No `try` in a hot function**: webOS 3's engine (V8 3.28) does not optimise
   a function that contains one. Put the `try` in a small helper that only the
   rare case reaches (see `stringifyThenRestore`).
@@ -261,18 +302,29 @@ and look for breaks of them when optimising:
 - `npm run bundle:snapshot` before and `npm run bundle:compare` after updating
   dependencies: it says whether the code that runs on the TV changed
   (DEPENDENCIES.md).
-- `npm run bench`: the hook and panel benchmarks.
+- `npm run bench`: the hook, response and panel benchmarks. To judge a
+  change, keep the bundle from before it and run
+  `node tests/bench/response-bench.cjs <bundle> legacy` on both
+  ([PERFORMANCE.md](PERFORMANCE.md)).
 - Test builds: push to `test` with a commit title like "0.8.5 build 2" (the
   body is the patch notes). `.github/workflows/auto-discussion.yml` runs the
   tests, builds both .ipk files (legacy and webOS 22+) with the build number
   in them, puts them on a pre-release
   (`v0.8.5-b2`) and posts the links in the "0.8.5 test builds" discussion.
+- Homebrew Channel: `.github/workflows/build_repo.yml` rewrites `repo.json`
+  (both packages) and `repo-webos22.json` (the webOS 22+ one under the id it
+  installs as, which Homebrew Channel needs to launch and update it) on every
+  full release.
 
 ### For AI agents
 
+- [../AGENTS.md](../AGENTS.md) first: the commands, the rules, the traps.
 - Start from the [module table](CODEMAP.md#modules), then open the page of the
   folder you need in [codemap/](codemap/). Each page is small enough to read
   whole.
+- Before changing a handler's fields, a timer or an observer, read its
+  machine in [STATE-MACHINES.md](STATE-MACHINES.md): the code map says what
+  calls what, that page says which combinations of fields are legal.
 - To find everything touching a setting, an event, a YouTube selector or a
   hook, use the tables in CODEMAP.md, or query `docs/codemap.json`
   (`settings`, `events`, `selectors`, `hooks`, and `calls` / `calledBy` per

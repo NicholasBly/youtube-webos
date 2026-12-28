@@ -170,7 +170,7 @@ The slow path: numbers and logs the request when diagnostics are on, lets the 'r
 
 > Adapted from https://github.com/reisxd/TizenTube/blob/522f83cc012d5b1c75181b651e084a3afa280323/mods/resolveCommand.js
 
-156 lines · imports [core/log.js](core.md#mod-log-js) · imported by [features/lang-settings-fix.ts](features.md#mod-lang-settings-fix-ts)
+163 lines · imports [core/log.js](core.md#mod-log-js) · imported by [features/adblock/early-browse.js](features-adblock.md#mod-early-browse-js), [features/lang-settings-fix.ts](features.md#mod-lang-settings-fix-ts)
 
 **At load:**
 
@@ -191,14 +191,14 @@ Replaces resolveCommand on the instance found under window._yttv[hookTargetName]
 - **Hooks:** `hookTarget.instance.resolveCommand`
 
 <a id="fn-resolve-command-ts-resolvecommandregistry-checkhooktarget"></a>
-**`ResolveCommandRegistry.checkHookTarget(targetName)`** · method · L63–73
+**`ResolveCommandRegistry.checkHookTarget(targetName)`** · method · L66–75
 
-Whether window._yttv[targetName] is the object that owns resolveCommand.
+Whether window._yttv[targetName] is the object that owns resolveCommand. An entry that cannot be read (a getter that throws) is not, and one whose instance is still null is not yet.
 
 - **Called by:** [ResolveCommandRegistry.constructor](#fn-resolve-command-ts-resolvecommandregistry-constructor), [ResolveCommandRegistry.findHookTarget](#fn-resolve-command-ts-resolvecommandregistry-findhooktarget)
 
 <a id="fn-resolve-command-ts-resolvecommandregistry-findhooktarget"></a>
-**`ResolveCommandRegistry.findHookTarget()`** · method · L79–89
+**`ResolveCommandRegistry.findHookTarget()`** · method · L81–91
 
 The key under window._yttv that owns resolveCommand (it is minified and changes between YouTube versions), or null.
 
@@ -206,7 +206,7 @@ The key under window._yttv that owns resolveCommand (it is minified and changes 
 - **Called by:** [ResolveCommandRegistry.getHookTarget](#fn-resolve-command-ts-resolvecommandregistry-gethooktarget), [ResolveCommandRegistry.getHookTarget.poll](#fn-resolve-command-ts-resolvecommandregistry-gethooktarget-poll)
 
 <a id="fn-resolve-command-ts-resolvecommandregistry-gethooktarget"></a>
-**`ResolveCommandRegistry.getHookTarget()`** · method, async · L97–128
+**`ResolveCommandRegistry.getHookTarget()`** · method, async · L99–130
 
 That key, waiting for YouTube to create it: polled with a doubling delay until POLL_TIMEOUT_MS.
 
@@ -215,7 +215,7 @@ That key, waiting for YouTube to create it: polled with a doubling delay until P
 - **Browser:** `setTimeout`
 
 <a id="fn-resolve-command-ts-resolvecommandregistry-gethooktarget-poll"></a>
-**`ResolveCommandRegistry.getHookTarget.poll()`** · arrow · L110–124
+**`ResolveCommandRegistry.getHookTarget.poll()`** · arrow · L112–126
 
 One look for the key; schedules the next with a doubled delay, or rejects past the deadline.
 
@@ -224,14 +224,19 @@ One look for the key; schedules the next with a doubled delay, or rejects past t
 - **Browser:** `setTimeout`
 
 <a id="fn-resolve-command-ts-resolvecommandregistry-getinstance"></a>
-**`ResolveCommandRegistry.getInstance()`** · method · L134–150
+**`ResolveCommandRegistry.getInstance()`** · method · L136–152
 
 The registry, once YouTube's resolveCommand exists; concurrent callers share one wait, and a timed-out wait is retried by the next call.
 
 - **Calls:** [ResolveCommandRegistry.constructor](#fn-resolve-command-ts-resolvecommandregistry-constructor), [ResolveCommandRegistry.getHookTarget](#fn-resolve-command-ts-resolvecommandregistry-gethooktarget)
-- **Called by:** [features/lang-settings-fix.ts (at load)](features.md#mod-lang-settings-fix-ts)
+- **Called by:** [features/adblock/early-browse.js › filterEarlyBrowse](features-adblock.md#fn-early-browse-js-filterearlybrowse), [features/lang-settings-fix.ts (at load)](features.md#mod-lang-settings-fix-ts)
+
+<a id="fn-resolve-command-ts-resolvecommandregistry-dispatch"></a>
+**`ResolveCommandRegistry.dispatch(command)`** · method · L155–157
+
+Has YouTube run `command`, past the hooks (features/adblock/early-browse.js).
 
 <a id="fn-resolve-command-ts-resolvecommandregistry-sethook"></a>
-**`ResolveCommandRegistry.setHook(command, fn)`** · method · L153–155
+**`ResolveCommandRegistry.setHook(command, fn)`** · method · L160–162
 
 Adds the hook for `command`; each command is hooked once (lang-settings-fix.ts).

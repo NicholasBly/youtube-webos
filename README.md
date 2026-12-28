@@ -60,11 +60,15 @@ Review changes made since 0.3.8 [here](https://github.com/NicholasBly/youtube-we
 
 ## Installation
 
-- Use [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) - app is available via repo link: https://raw.githubusercontent.com/NicholasBly/youtube-webos/main/repo.json
+- Use [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) - add the repo link for your TV:
+  - webOS 22 and newer (2022+ TVs): https://raw.githubusercontent.com/NicholasBly/youtube-webos/main/repo-webos22.json (from version 0.8.6)
+  - webOS 3 to 6: https://raw.githubusercontent.com/NicholasBly/youtube-webos/main/repo.json. It lists the webOS 22+ package too, but its Launch button in Homebrew Channel does nothing there: open the app from the TV's home screen
 - Use [Device Manager app](https://github.com/webosbrew/dev-manager-desktop) - see [Releases](https://github.com/NicholasBly/youtube-webos/releases) for a
   prebuilt `.ipk` binary file. A webOS22+ .ipk is available for users on 2022+ TVs, supporting webOS22-25. These are lighter, more optimized builds for newer hardware, without translation layers needed for older TVs.
 - Use [webOS TV CLI tools](https://webostv.developer.lge.com/develop/tools/cli-installation) -
   `ares-install youtube...ipk` (For more information on configuring the webOS CLI tools, see [below](#development-tv-setup))
+
+The first start opens YouTube's own sign-in page (a QR code and yt.be/activate). That is normal, and not the store app coming back: press 🟩 GREEN, which only opens the settings in this app. No colour buttons on your remote? The LG ThinQ phone app has them.
 
 ## Configuration
 

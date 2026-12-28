@@ -5,14 +5,16 @@ import { isDebugEnabled } from '../../core/log.js';
 import { upgradeResponseThumbnails } from '../thumbnail-quality/index.js';
 import { applyDeArrow } from '../dearrow/index.js';
 import { raiseRowsAhead } from '../rows-ahead.js';
+import { dropPlaylistRowPreviews } from '../playlist-previews.js';
+import { MATH_LETTERS_APPLY, plainMathLetters } from '../math-letters.js';
 import { IGNORE_ON_SHORTS } from './constants.js';
 import { detectResponseType } from '../../core/innertube.js';
 import { searchStats } from './search.js';
-import { stripTrackingParams } from './text-fixes.js';
+import { stripTrackingParams, loadOpenedPreviews } from './text-fixes.js';
 import { wrapEmojiInTree, mayNeedEmojiWork } from './emoji-wrap.js';
 import { applySchemaFilters } from './response-filters.js';
 import { applyFallbackFilters, removeBlockedNavEntries } from './fallback.js';
-import { cfgFlags, cfgFlagsNoEmoji, filterState } from './flags.js';
+import { cfgFlags, cfgFlagsNoEmoji, cfgFlagsEmojiOnly, filterState } from './flags.js';
 import { filterParsedResponse } from '../force-codec/hooks.js';
 import { fc } from '../force-codec/state.js';
 import { log } from './log.js';
@@ -67,8 +69,9 @@ function hookedParse(text, reviver) {
 }
 
 /**
- * Parses a large text (with tracking parameters blanked first when Tracking Block is on) and, when
- * it is an InnerTube response, runs the filters on it in place.
+ * Parses a large text (with tracking parameters blanked first when Tracking Block is on, the
+ * previews' own opening changed under Force Max Quality, and fancy letters made plain on webOS 5+)
+ * and, when it is an InnerTube response, runs the filters on it in place.
  */
 function parseAndFilter(text, reviver) {
   const textLength = text.length;
@@ -77,6 +80,9 @@ function parseAndFilter(text, reviver) {
   // stopped at a depth limit. The shape is not known yet, so every text past
   // the size gate is passed through; only InnerTube's carry the key.
   if (cfgFlags.enableTrackingBlock) text = stripTrackingParams(text);
+  if (cfgFlags.forceMaxQuality) text = loadOpenedPreviews(text);
+  // Fancy letters, which no webOS 5+ font draws, as plain ones (math-letters.js).
+  if (MATH_LETTERS_APPLY) text = plainMathLetters(text);
 
   const data = origParse(text, reviver);
   if (!data || typeof data !== 'object') return data;
@@ -94,7 +100,7 @@ function parseAndFilter(text, reviver) {
   // in it is filtered with the fix left out (one scan of the text instead).
   const flags =
     cfgFlags.enableLegacyEmojiFix && !mayNeedEmojiWork(text) ? cfgFlagsNoEmoji : cfgFlags;
-  filterSafely(data, textLength, flags);
+  filterSafely(data, textLength, flags, text);
   return data;
 }
 
@@ -102,20 +108,23 @@ function parseAndFilter(text, reviver) {
  * filterResponse, with an error logged instead of thrown: a filter bug must never break YouTube's
  * parse.
  */
-function filterSafely(data, textLength, flags) {
+function filterSafely(data, textLength, flags, text) {
   try {
-    filterResponse(data, textLength, flags);
+    filterResponse(data, textLength, flags, text);
   } catch (e) {
     log.warn('Error during filtering:', e);
   }
 }
 
 /**
- * Everything done to a parsed response, in order: the codec filter, Load Rows Ahead, the content
+ * Everything done to a parsed response, in order: the codec filter, Load Rows Ahead, the playlist
+ * rows' previews (features/playlist-previews.js), the content
  * filters (by schema, the fallback search, or the guide's nav entries), then the thumbnail upgrade,
- * DeArrow and the emoji wrap.
+ * DeArrow and the emoji wrap. `text` is the JSON the response was parsed from (with its
+ * trackingParams blanked when Tracking Block is on), for a pass that can tell from it that it has
+ * nothing to do; `textLength` is its length as YouTube sent it.
  */
-function filterResponse(data, textLength, flags) {
+function filterResponse(data, textLength, flags, text) {
   // The codec filter first: a player response is also one the Shorts guard
   // below leaves alone.
   if (fc.mode !== 'auto') filterParsedResponse(data);
@@ -123,12 +132,24 @@ function filterResponse(data, textLength, flags) {
   const responseType = detectResponseType(data);
   // Load Rows Ahead: YouTube's own threshold stays when the setting is off.
   if (cfgFlags.enableRowsAhead) raiseRowsAhead(data, responseType);
+  // No setting: a playlist row's preview plays unseen behind the page.
+  if (responseType === 'HOME_BROWSE' || responseType === 'CONTINUATION') {
+    dropPlaylistRowPreviews(data);
+  }
 
   // The rest follows the switches in flags.js: nothing to do while all of
   // them are off. (The codec filter above has its own: fc.mode is the one
   // place that says whether it is on, the platform's refusal included.)
   if (!filterState.anyFilterEnabled) return;
-  if (isShortsPage() && responseType && IGNORE_ON_SHORTS.has(responseType)) return;
+  if (isShortsPage() && responseType && IGNORE_ON_SHORTS.has(responseType)) {
+    // The Shorts player needs these as sent, but their titles and comments
+    // still have emoji to wrap on webOS 3 and 4 (#74).
+    if (flags.enableLegacyEmojiFix) {
+      applySchemaFilters(data, responseType, cfgFlagsEmojiOnly);
+      wrapEmojiInFrameworkUpdates(data, flags);
+    }
+    return;
+  }
 
   // The content filters: nothing to run when only the tracking, thumbnail
   // or codec passes are on.
@@ -153,9 +174,9 @@ function filterResponse(data, textLength, flags) {
   // were just removed are never rewritten, and it reuses the responseType
   // already resolved above instead of detecting the shape a second time.
   // The thumbnail module keeps its own switch and returns at once when off.
-  upgradeResponseThumbnails(data, responseType, textLength);
+  upgradeResponseThumbnails(data, responseType, textLength, text);
   // After the thumbnail upgrade, so a DeArrow thumbnail is the one that sticks.
-  if (flags.enableDeArrow) applyDeArrow(data, responseType);
+  if (flags.enableDeArrow) applyDeArrow(data, responseType, text);
   wrapEmojiInFrameworkUpdates(data, flags);
 }
 

@@ -4,10 +4,12 @@
 
 /**
  * videoId -> {
+ *   id                                  the key again, for what holds only the record
  *   original, originalThumb, duration   what YouTube sent: for formatting,
  *                                       random frames and putting it back
  *   raw                                 the branding answer (null: none yet)
- *   fetched, fetching                   whether it was asked for / the request
+ *   fetched, fetching, failures         whether it answered / the request in
+ *                                       flight / how many requests failed
  *   title, thumb                        what to show (null: YouTube's own)
  *   crowdTitle, crowdThumb              whether those are crowdsourced (the badge)
  *   resolved                            title and thumbnail decided

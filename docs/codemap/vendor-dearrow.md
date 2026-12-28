@@ -24,7 +24,7 @@ Modules: [vendor/dearrow/shim.js](#mod-shim-js), [vendor/dearrow/titleFormatter.
 >
 > TypeScript types stripped with @babel/plugin-transform-typescript. Other changes are marked [ytaf]: imports point at ./shim, language detection is disabled, the extension-page localisation helpers are dropped, and every \p{...} regex literal is built at runtime via uRegExp() (see shim.js). / // [ytaf] File extensions on the imports: an ES module package resolves them as written.
 
-688 lines · imports [vendor/dearrow/shim.js](#mod-shim-js), [vendor/dearrow/titleFormatterData.js](#mod-titleformatterdata-js)
+690 lines · imports [vendor/dearrow/shim.js](#mod-shim-js), [vendor/dearrow/titleFormatterData.js](#mod-titleformatterdata-js)
 
 - <a id="fn-titleformatter-js-formattitle"></a>`formatTitle(title, isCustom, videoID)` · L31–33
 - <a id="fn-titleformatter-js-formattitledefaultsettings"></a>`formatTitleDefaultSettings(title, isCustom)` · L35–37
@@ -67,10 +67,10 @@ Modules: [vendor/dearrow/shim.js](#mod-shim-js), [vendor/dearrow/titleFormatter.
 - <a id="fn-titleformatter-js-cleanunformattedtitle"></a>`cleanUnformattedTitle(title)` · L568–570
 - <a id="fn-titleformatter-js-cleanwordpunctuation"></a>`cleanWordPunctuation(title)` · L572–598
 - <a id="fn-titleformatter-js-cleanpunctuation"></a>`cleanPunctuation(title)` · L600–630
-- <a id="fn-titleformatter-js-cleanemojis"></a>`cleanEmojis(title)` · L632–650
-- <a id="fn-titleformatter-js-cleanfancytext"></a>`cleanFancyText(title)` · L652–669
-- <a id="fn-titleformatter-js-listhasword"></a>`listHasWord(list, word)` · L671–673
-- <a id="fn-titleformatter-js-listhasstartofword"></a>`listHasStartOfWord(list, word)` · L675–685
+- <a id="fn-titleformatter-js-cleanemojis"></a>`cleanEmojis(title)` · L632–652
+- <a id="fn-titleformatter-js-cleanfancytext"></a>`cleanFancyText(title)` · L654–671
+- <a id="fn-titleformatter-js-listhasword"></a>`listHasWord(list, word)` · L673–675
+- <a id="fn-titleformatter-js-listhasstartofword"></a>`listHasStartOfWord(list, word)` · L677–687
 
 <a id="mod-titleformatterdata-js"></a>
 

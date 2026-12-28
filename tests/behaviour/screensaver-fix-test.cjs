@@ -7,6 +7,8 @@
  * alternate code a quarter second later) every 30 s keeps the screensaver
  * away while the player reports PLAYING, nothing is pressed while paused, and
  * the keep-alive stops with the page change and restarts on the next Shorts.
+ * The TV's power service, asked at the start, is told to hold its screensaver
+ * off while a video plays, and only then.
  *
  * Run: node tests/behaviour/screensaver-fix-test.cjs [bundle] [legacy|modern]
  */
@@ -473,6 +475,78 @@ function bootShorts(initialState, timers) {
       );
       rec.v.remove();
     }
+  }
+
+  // ---- the TV's own word before each screensaver: held off while a video plays (#46) ----
+  {
+    /** A page whose TV has the service bridge; `answer(res)` is the power service's next answer. */
+    const bootTv = (bodyClass) => {
+      const calls = [];
+      const page = createPage({
+        html: `<!doctype html><html><body class="${bodyClass}"><ytlr-app><video></video></ytlr-app></body></html>`,
+        setup(win) {
+          win.PalmServiceBridge = class {
+            call(uri, payload) {
+              calls.push({ uri, params: JSON.parse(payload), bridge: this });
+            }
+          };
+        }
+      });
+      const video = page.win.document.querySelector('video');
+      return {
+        win: page.win,
+        calls,
+        answer: (res) => calls[0].bridge.onservicecallback(JSON.stringify(res)),
+        play: (on) => Object.defineProperty(video, 'paused', { get: () => !on, configurable: true })
+      };
+    };
+    const POWER = 'luna://com.webos.service.tvpower/power/';
+    const tv = bootTv('WEB_PAGE_TYPE_SHORTS');
+    await wait(20);
+    t(
+      'the app registers with the power service once, to be asked before each screensaver',
+      tv.calls.length === 1 &&
+        tv.calls[0].uri === POWER + 'registerScreenSaverRequest' &&
+        tv.calls[0].params.subscribe === true &&
+        !!tv.calls[0].params.clientName,
+      JSON.stringify(tv.calls.map((c) => [c.uri, c.params]))
+    );
+    tv.answer({ returnValue: true, subscribed: true });
+    t('the answer that only confirms it is not answered', tv.calls.length === 1);
+    tv.play(true);
+    tv.answer({ state: 'Active', timestamp: '1201' });
+    const held = tv.calls[1] || {};
+    t(
+      'a Short plays: the screensaver is held off, under the same name and timestamp',
+      held.uri === POWER + 'responseScreenSaverRequest' &&
+        held.params.ack === false &&
+        held.params.timestamp === '1201' &&
+        held.params.clientName === tv.calls[0].params.clientName,
+      JSON.stringify(held.params)
+    );
+    tv.play(false);
+    tv.answer({ state: 'Active', timestamp: '1202' });
+    t(
+      'paused: it may start',
+      tv.calls[2]?.params.ack === true,
+      JSON.stringify(tv.calls[2]?.params)
+    );
+
+    const home = bootTv('WEB_PAGE_TYPE_BROWSE');
+    await wait(20);
+    home.play(true);
+    home.answer({ state: 'Active', timestamp: '1' });
+    t(
+      'a preview left playing on Home does not keep the TV awake',
+      home.calls[1]?.params.ack === true,
+      JSON.stringify(home.calls[1]?.params)
+    );
+
+    const refused = bootTv('WEB_PAGE_TYPE_WATCH');
+    await wait(20);
+    refused.answer({ returnValue: false, errorCode: -1, errorText: 'Denied method call' });
+    refused.calls[0].bridge.onservicecallback('not JSON');
+    t('a TV that refuses it, or answers anything else: nothing more', refused.calls.length === 1);
   }
 
   report.finish();

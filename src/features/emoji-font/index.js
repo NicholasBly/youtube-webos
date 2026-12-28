@@ -14,11 +14,18 @@ const NOTO_FONTS_URL =
 
 /**
  * Links Google's Noto Sans Arabic and Math stylesheet, the fonts emoji-font.css falls back to for
- * characters webOS 3/4 cannot draw.
+ * characters webOS 3/4 cannot draw. For print until it has arrived: while a stylesheet that applies
+ * is on its way, webOS 3's engine draws nothing new, so Home stayed empty until Google Fonts had
+ * answered (or, with it blocked in the network, until the request gave up).
  */
 function linkNotoFonts() {
   const link = document.createElement('link');
   link.rel = 'stylesheet';
+  link.media = 'print';
+  /** The stylesheet has arrived: it applies from here on. */
+  link.onload = () => {
+    link.media = 'all';
+  };
   link.href = NOTO_FONTS_URL;
   (document.head || document.documentElement).appendChild(link);
 }

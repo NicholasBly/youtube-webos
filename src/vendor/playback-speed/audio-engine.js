@@ -89,6 +89,9 @@ export class AudioEngine {
       this.stalledTicks = 0;
       this.decodeGen++;
       this.sentToDecoder.clear();
+      // [ytaf] Decoded again around the new position anyway: kept, the sound
+      // ahead of the playhead piled up with every seek back.
+      this.pcm = [];
       if (this.decoder && this.decoder.state === 'configured') {
         this.decoder.reset();
         this.decoder.configure(this.cfg);
@@ -146,7 +149,11 @@ export class AudioEngine {
         this.sentToDecoder.clear();
         this.pumpDecoder();
       })
-      .catch((e) => this.reportError(e));
+      .catch((e) => {
+        // [ytaf] A check that fails late, for a configuration replaced since (or
+        // after destroy), is not this decoder's error, as above.
+        if (this.cfg === cfg && !this.destroyed) this.reportError(e);
+      });
   }
 
   isSameCfg(c1, c2) {
@@ -301,9 +308,16 @@ export class AudioEngine {
     const rate = data.sampleRate;
     const n = data.numberOfFrames;
     const chs = [];
-    for (let i = 0; i < data.numberOfChannels; i++) {
+    const count = data.numberOfChannels;
+    // [ytaf] Chromium 94 (webOS 23) converts nothing in copyTo(): it threw for
+    // Opus, which it decodes with the channels interleaved, and there was no
+    // sound. Those are taken apart here. (foxi69's fork.)
+    const mixed = data.format === 'f32' ? new Float32Array(n * count) : null;
+    if (mixed) data.copyTo(mixed, { planeIndex: 0 });
+    for (let i = 0; i < count; i++) {
       const buf = new Float32Array(n);
-      data.copyTo(buf, { planeIndex: i, format: 'f32-planar' });
+      if (mixed) for (let j = 0; j < n; j++) buf[j] = mixed[j * count + i];
+      else data.copyTo(buf, { planeIndex: i, format: 'f32-planar' });
       chs.push(buf);
     }
     data.close();

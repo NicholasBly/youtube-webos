@@ -4,6 +4,7 @@ import { configGetAll } from '../../core/config.js';
 import { showNotification } from '../../ui/toast/index.js';
 import { capitalize } from '../../core/text.js';
 import { TIMING } from './constants.js';
+import { findSegmentAtTime } from './segments.js';
 import { aimPast, armSkipWatchdog, clearManualNotification } from './skipping.js';
 
 /**
@@ -21,6 +22,16 @@ export function jumpToHighlight(sb) {
   return true;
 }
 
+/**
+ * The segment to go back to for `seg`: itself, or the auto-skip one its start lies in. The two went
+ * in one jump, and from inside the longer one that jump would be made again at once.
+ */
+function outermost(sb, seg) {
+  const around = sb.skipSegments[findSegmentAtTime(sb, seg.start)];
+  const longer = around && around.mode === 'auto_skip' && around.start < seg.start;
+  return longer ? outermost(sb, around) : seg;
+}
+
 /** Seeks to the start of the previous segment and leaves it alone; false when there is none. */
 export function skipToPreviousSegment(sb) {
   if (!sb.video || !sb.skipSegments.length) return false;
@@ -34,6 +45,7 @@ export function skipToPreviousSegment(sb) {
     }
   }
   if (!targetSeg) return false;
+  targetSeg = outermost(sb, targetSeg);
 
   sb.tempWhitelistIndex = targetSeg.originalIndex;
   sb.video.currentTime = targetSeg.start;

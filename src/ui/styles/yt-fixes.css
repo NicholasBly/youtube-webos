@@ -38,3 +38,43 @@ ytlr-tile-renderer[style*='width: 12.75rem; height: 21.25rem;'] ytlr-tile-header
   border-image: url('data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7')
     30%;
 }
+
+/* Remove Black Text Boxes (features/app-quality-fix.js): what the class it
+   takes off <body> had switched off, and would come back without it. The
+   near-black layer over a page's background (a playlist page was black with
+   it), and the fill of the now-playing overlay (the playing row's thumbnail
+   was a black box). As YouTube's own .app-quality-root rules have them (its
+   stylesheet of 2026-12); from foxi69's fork. */
+html.ytaf-quality-stripped .Vdm04.YW4uOd::before,
+html.ytaf-quality-stripped .Vdm04.K0BWPd::before {
+  background: none;
+}
+html.ytaf-quality-stripped ytlr-now-playing-overlay,
+html.ytaf-quality-stripped ytlr-thumbnail-overlay-now-playing-renderer {
+  background-color: transparent;
+}
+
+/* The now-playing bars on a playlist row move again (#226). YouTube draws them
+   as ytlr-equalizer, with WqyNac on it while the video plays; its stylesheet
+   has their keyframes (yt-equalizer-bar1-scale and so on) but no rule that uses
+   them. The 1 s cycle is foxi69's, whose fix this is: YouTube's CSS gives none. */
+ytlr-equalizer.WqyNac > :nth-child(1) {
+  animation: yt-equalizer-bar1-scale 1s linear infinite;
+}
+ytlr-equalizer.WqyNac > :nth-child(2) {
+  animation: yt-equalizer-bar2-scale 1s linear infinite;
+}
+ytlr-equalizer.WqyNac > :nth-child(3) {
+  animation: yt-equalizer-bar3-scale 1s linear infinite;
+}
+
+/* A 4:3 picture in a tile of the newer kind (search results and some rows on
+   webOS 25): Max Thumbnail Quality draws YouTube's plain hqdefault or sddefault
+   there until a better one is found, or for good where there is none, with the
+   16:9 picture between black bars. The tile stretches its image to 16:9, which
+   squashed it, bars and all; cover crops the bars off. From foxi69's fork. */
+yt-lockup-view-model image[style*='/hqdefault.jpg'],
+yt-lockup-view-model image[style*='/sddefault.jpg'] {
+  background-position: center !important;
+  background-size: cover !important;
+}

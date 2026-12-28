@@ -82,15 +82,19 @@ export function handleLaunch(params) {
   log.info('handleLaunch', params);
   let ytURL = getYTURL();
   const { target } = params ?? {};
-  let { contentTarget = target } = params ?? {};
+  const { contentTarget = target } = params ?? {};
 
   if (typeof contentTarget === 'string') {
     const sameOrigin = sameOriginURL(contentTarget, ytURL.origin);
     if (sameOrigin) {
+      // A YouTube address (LG's voice search) keeps its own query and hash and
+      // gets the flags it lacks: without env_enableVoice YouTube hides the
+      // microphone button until the app is started again.
+      ytURL.searchParams.forEach((value, key) => {
+        if (!sameOrigin.searchParams.has(key)) sameOrigin.searchParams.set(key, value);
+      });
       ytURL = sameOrigin;
     } else {
-      if (contentTarget.startsWith('v=v=')) contentTarget = contentTarget.substring(2);
-
       concatSearchParams(ytURL.searchParams, new URLSearchParams(contentTarget));
     }
   } else if (contentTarget && typeof contentTarget === 'object') {
@@ -109,6 +113,13 @@ export function handleLaunch(params) {
     // The query; a voice launch without one carries no vq rather than "undefined".
     if (intentParam != null) search.set('vq', intentParam);
   }
+
+  // Some launchers fill in "v=<id>" where the id goes, which gives "v=v=<id>",
+  // bare or inside a YouTube address (LG's voice search on webOS 26). The
+  // watch page then has "v=<id>" for an id, and the dislike count and the
+  // SponsorBlock segments are asked for a video that does not exist.
+  const videoId = ytURL.searchParams.get('v');
+  if (videoId && videoId.startsWith('v=')) ytURL.searchParams.set('v', videoId.substring(2));
 
   if (ytURL.searchParams.get('theme') === 'k') {
     ytURL.searchParams.delete('env_forceFullAnimation');

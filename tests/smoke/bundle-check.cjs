@@ -27,9 +27,13 @@ const flavour = process.argv[3] || 'legacy';
 // The webOS 22+ budget went from 175 to 255 KiB with 0.8.5 b2: the playback
 // speed engine (~45 KiB, src/vendor/playback-speed) and DeArrow's title
 // formatter (~33 KiB, src/vendor/dearrow) are in that build only.
+// The legacy budget went from 240 to 241 KiB with 0.8.6 b3: the fancy-letter
+// fix (features/math-letters.js) is for webOS 5 and 6 too, which run it.
+// To 250 and 260 KiB with 0.8.6 b4: some thirty fixes and small additions of
+// 7 to 8 KiB in each build, no single one of them over 1 KiB.
 const FLAVOURS = {
-  legacy: { ecmaVersion: 5, budget: 240 * 1024, iifeLimit: 40 },
-  modern: { ecmaVersion: 2022, budget: 255 * 1024, iifeLimit: 20 }
+  legacy: { ecmaVersion: 5, budget: 250 * 1024, iifeLimit: 40 },
+  modern: { ecmaVersion: 2022, budget: 260 * 1024, iifeLimit: 20 }
 };
 
 const report = createReport();

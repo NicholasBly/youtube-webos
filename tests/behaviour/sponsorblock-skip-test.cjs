@@ -174,6 +174,65 @@ const t = report.check;
     );
   }
 
+  {
+    // A manual segment inside an auto-skip one cuts the skip short: the part
+    // after it was never skipped, so it still is.
+    const p = sponsorBlockPage(
+      [seg('sponsor', 20, 60), seg('intro', 30, 40)],
+      { skipSegmentsOnce: true, sbMode_intro: 'manual_skip' },
+      10
+    );
+    await p.ready();
+    p.timeupdate(20.1);
+    await wait(40);
+    t(
+      'skipSegmentsOnce: a skip stops at the manual segment inside',
+      p.model.currentTime === 30,
+      String(p.model.currentTime)
+    );
+    p.seeked();
+    p.timeupdate(35);
+    p.timeupdate(40.1);
+    await wait(40);
+    t(
+      'skipSegmentsOnce: the rest of the segment is skipped after it',
+      p.model.currentTime === 60,
+      String(p.model.currentTime)
+    );
+    p.seeked();
+    p.seekTo(45);
+    await wait(40);
+    t(
+      'skipSegmentsOnce: skipped to its end, it is left alone from then on',
+      p.model.currentTime === 45,
+      String(p.model.currentTime)
+    );
+  }
+
+  // ---- back to the last segment, one inside a longer one ------------------------
+  {
+    const p = sponsorBlockPage([seg('sponsor', 20, 60), seg('selfpromo', 30, 40)], {}, 10);
+    await p.ready();
+    p.timeupdate(20.1);
+    await wait(40);
+    t('setup: both skipped in one jump', p.model.currentTime === 60, String(p.model.currentTime));
+    p.seeked();
+    p.timeupdate(63);
+    p.sb().skipToPreviousSegment();
+    t(
+      'back to the last segment goes to the start of the longer one around it',
+      p.model.currentTime === 20,
+      String(p.model.currentTime)
+    );
+    p.seeked();
+    p.timeupdate(21);
+    await wait(40);
+    t('which plays', p.model.currentTime === 21, String(p.model.currentTime));
+    p.timeupdate(30.2);
+    await wait(40);
+    t('with the short one inside it', p.model.currentTime === 30.2, String(p.model.currentTime));
+  }
+
   // ---- manual skip and the blue button ----------------------------------------
   {
     const p = sponsorBlockPage(

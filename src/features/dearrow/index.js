@@ -15,7 +15,7 @@
 // is the original or voted below zero (a locked one always wins), with the
 // extension's own title formatter (src/vendor/dearrow).
 import { configRead, configAddChangeListener } from '../../core/config.js';
-import { CACHE_LIMIT, DEARROW_CONFIG_KEYS, SWEEP_DELAY } from './constants.js';
+import { CACHE_LIMIT, DEARROW_CONFIG_KEYS, KEPT_ON_SCREEN, SWEEP_DELAY } from './constants.js';
 import { videos, nextGeneration } from './state.js';
 import { forgetThumbs, thumbsFull } from './thumbs.js';
 import { patchResponseTiles, unpatchResponses, applyToVideo } from './tiles.js';
@@ -42,40 +42,82 @@ function scheduleSweep() {
   }, SWEEP_DELAY);
 }
 
-/** Puts YouTube's own titles and thumbnails back on screen; a pending sweep would undo it. */
-function restoreTiles() {
-  cancelSweep();
-  sweepTiles(true);
-}
-
 /**
  * Forgets everything (too many videos remembered, or DeArrow switched off):
  * originals back on screen and in the stored responses while they are still
  * known, then the videos, the queue and the thumbnails, whose blobs are freed.
+ * Returns the videos that have a tile on screen.
  */
 function wipe() {
   log.debug('Forgetting', videos.size, 'videos');
-  restoreTiles();
+  // A pending sweep would undo the originals on screen.
+  cancelSweep();
+  const rendered = sweepTiles(true);
   unpatchResponses();
   nextGeneration();
   videos.clear();
   clearQueue();
   forgetThumbs();
+  return rendered;
 }
+
+/**
+ * Remembers `rendered` again after a wipe, with the answers they had, and decides what they show:
+ * no response to come names the tiles already on screen, which would keep YouTube's originals.
+ */
+function keepOnScreen(rendered) {
+  const ids = [];
+  for (let i = 0; i < rendered.length && i < KEPT_ON_SCREEN; i++) {
+    const video = rendered[i];
+    video.title = video.thumb = video.shownTitle = video.shownThumb = null;
+    video.crowdTitle = video.crowdThumb = video.resolved = false;
+    videos.set(video.id, video);
+    ids.push(video.id);
+  }
+  queueLookups(ids);
+}
+
+// The keys a video tile sits under, as they stand in a response's JSON text. The
+// end of the second is looked for first: a scan runs up to thirty times as fast
+// for a text that starts with a rare letter, and most texts without tiles stop there.
+const TILE_KEY = '"tileRenderer"';
+const LOCKUP_KEY = '"lockupViewModel"';
+const LOCKUP_KEY_END = 'ViewModel"';
+
+/** Whether a response's JSON text holds a video tile's key. */
+const namesTiles = (text) =>
+  text.indexOf(TILE_KEY) !== -1 ||
+  (text.indexOf(LOCKUP_KEY_END) !== -1 && text.indexOf(LOCKUP_KEY) !== -1);
+
+// How many responses were walked for tiles, and how many were not because
+// their text names none. Read on the TV from the web inspector as
+// window.__ytafDeArrowStats; the DeArrow test reads it too.
+const dearrowStats = { walks: 0, skipped: 0 };
+window.__ytafDeArrowStats = dearrowStats;
 
 /**
  * The parse hook's step (adblock/parse-hook.js) for an InnerTube response:
  * its video tiles get what is decided, new videos are queued for a lookup,
  * and the rendered tiles are swept a moment later. Player responses carry no
- * tiles and are skipped.
+ * tiles and are skipped, and so is the walk of a response whose JSON `text`
+ * holds no tile key: comments, live chat, the guide and the settings pages
+ * are thousands of nodes with nothing in them to find, and a native scan of
+ * the text for each key says so (a key quoted inside a string value has its
+ * quotes escaped there, so it is not taken for one).
  */
-export function applyDeArrow(data, responseType) {
+export function applyDeArrow(data, responseType, text) {
   if (!data || typeof data !== 'object' || responseType === 'PLAYER') return;
   // Before any patching: a wipe in the middle of a response would free blobs
   // this same response was just given.
-  if (videos.size >= CACHE_LIMIT || thumbsFull()) wipe();
-  const found = patchResponseTiles(data);
-  if (found.length) queueLookups(found);
+  if (videos.size >= CACHE_LIMIT || thumbsFull()) keepOnScreen(wipe());
+  if (namesTiles(text)) {
+    dearrowStats.walks++;
+    const found = patchResponseTiles(data);
+    if (found.length) queueLookups(found);
+  } else {
+    dearrowStats.skipped++;
+  }
+  // Tiles are rebuilt as the user moves around: the sweep follows every parse.
   scheduleSweep();
 }
 

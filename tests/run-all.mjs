@@ -87,6 +87,8 @@ const full = [
   test(null, 'tests/unit/adblock-search-test.cjs'),
   test(null, 'tests/unit/adblock-flags-test.cjs'),
   test(null, 'tests/unit/emoji-font-test.cjs'),
+  test(null, 'tests/unit/math-letters-test.cjs'),
+  test(null, 'tests/unit/preview-cover-css-test.cjs'),
   test(null, 'tests/unit/fetch-registry-test.cjs'),
   test(null, 'tests/unit/toast-test.cjs'),
   test(null, 'tests/unit/shortcut-actions-test.cjs'),
@@ -103,6 +105,7 @@ const full = [
   test('legacy', 'tests/smoke/perf-mon-test.cjs'),
   test('legacy', 'tests/behaviour/adblock-test.cjs'),
   test('legacy', 'tests/behaviour/adblock-lifecycle-test.cjs'),
+  test('legacy', 'tests/behaviour/early-browse-test.cjs'),
   test('legacy', 'tests/behaviour/return-dislike-test.cjs'),
   test('legacy', 'tests/behaviour/return-dislike-navigation-test.cjs'),
   test('legacy', 'tests/behaviour/thumbnail-nav-pause-test.cjs'),
@@ -132,6 +135,7 @@ const full = [
   test('legacy', 'tests/behaviour/screensaver-fix-test.cjs'),
   test('legacy', 'tests/behaviour/logo-style-test.cjs'),
   test('legacy', 'tests/behaviour/hooks-and-fixes-test.cjs'),
+  test('legacy', 'tests/behaviour/youtube-styles-test.cjs'),
   test('legacy', 'tests/behaviour/dearrow-test.cjs'),
   test('legacy', 'tests/behaviour/playback-speed-test.cjs'),
   { build: 'build:modern', flavour: 'modern', title: 'webOS 22+ build' },
@@ -143,6 +147,7 @@ const full = [
   // both flavours; the harness picks the user agent from the flavour argument.
   test('modern', 'tests/behaviour/adblock-test.cjs'),
   test('modern', 'tests/behaviour/adblock-lifecycle-test.cjs'),
+  test('modern', 'tests/behaviour/early-browse-test.cjs'),
   test('modern', 'tests/behaviour/sponsorblock-lifecycle-test.cjs'),
   test('modern', 'tests/behaviour/panel-navigation-test.cjs'),
   test('modern', 'tests/behaviour/return-dislike-test.cjs'),
@@ -161,6 +166,7 @@ const full = [
   test('modern', 'tests/behaviour/screensaver-fix-test.cjs'),
   test('modern', 'tests/behaviour/logo-style-test.cjs'),
   test('modern', 'tests/behaviour/hooks-and-fixes-test.cjs'),
+  test('modern', 'tests/behaviour/youtube-styles-test.cjs'),
   test('modern', 'tests/behaviour/dearrow-test.cjs'),
   test('modern', 'tests/behaviour/playback-speed-test.cjs')
 ];

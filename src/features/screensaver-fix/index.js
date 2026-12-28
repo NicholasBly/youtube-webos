@@ -1,9 +1,11 @@
 // Keeps the screensaver off. On webOS it kicks in when the <video> does not
 // fill the screen, so this file resizes the watch-page <video> to the screen
-// whenever its inline style changes; shorts-keep-alive.js handles Shorts, and
-// decoder-stall.js the frozen picture after a video screensaver did run.
+// whenever its inline style changes; shorts-keep-alive.js handles Shorts,
+// tv-power.js asks the TV itself, and decoder-stall.js handles the frozen
+// picture after a video screensaver did run.
 
 import './decoder-stall.js';
+import './tv-power.js';
 import { SELECTORS } from '../../core/selectors.js';
 import { isWatchPage, isShortsPage } from '../../core/page-state.js';
 import { waitForChildAdd, getVideo } from '../../core/dom.js';

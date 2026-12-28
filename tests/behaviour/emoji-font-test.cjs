@@ -390,6 +390,11 @@ function notoFonts() {
     links(legacy.win.document).length === 1 &&
       links(legacy.win.document)[0].parentNode === legacy.win.document.head
   );
+  // Chromium 38 draws nothing new while a stylesheet that applies is on its way.
+  const link = links(legacy.win.document)[0];
+  t('it does not apply until it has arrived', link.media === 'print', link.media);
+  link.dispatchEvent(new legacy.win.Event('load'));
+  t('and does from then on', link.media === 'all', link.media);
   const later = createPage({ ua: 'webos23' });
   t('webOS 23 on the legacy bundle: no font link', links(later.win.document).length === 0);
 }

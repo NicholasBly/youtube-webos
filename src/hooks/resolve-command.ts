@@ -59,17 +59,19 @@ export class ResolveCommandRegistry {
     log.debug('Hooked:', this.#originalFn);
   }
 
-  /** Whether window._yttv[targetName] is the object that owns resolveCommand. */
+  /**
+   * Whether window._yttv[targetName] is the object that owns resolveCommand. An entry that cannot be
+   * read (a getter that throws) is not, and one whose instance is still null is not yet.
+   */
   private static checkHookTarget(targetName: string) {
-    const target = window._yttv?.[targetName];
-
-    return !!(
-      target &&
-      typeof target === 'function' &&
-      'instance' in target &&
-      typeof target.instance === 'object' &&
-      typeof (target.instance as Record<string, unknown>).resolveCommand === 'function'
-    );
+    try {
+      const target = window._yttv?.[targetName];
+      if (typeof target !== 'function') return false;
+      const instance = (target as { instance?: { resolveCommand?: unknown } | null }).instance;
+      return typeof instance?.resolveCommand === 'function';
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -147,6 +149,11 @@ export class ResolveCommandRegistry {
       );
     }
     return pending;
+  }
+
+  /** Has YouTube run `command`, past the hooks (features/adblock/early-browse.js). */
+  dispatch(command: ResolveCommandPayload) {
+    return this.#originalFn(command);
   }
 
   /** Adds the hook for `command`; each command is hooked once (lang-settings-fix.ts). */

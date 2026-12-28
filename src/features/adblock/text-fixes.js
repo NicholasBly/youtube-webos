@@ -1,5 +1,6 @@
-// Text work on a response: trackingParams blanked in the JSON text before the
-// parse. The legacy emoji fix's rewrite is emoji-wrap.js.
+// Text work on a response, in its JSON text before the parse: trackingParams
+// blanked, and the previews that open their video. The legacy emoji fix's
+// rewrite is emoji-wrap.js.
 
 // A trackingParams value is an opaque token without quotes or escapes; one
 // with a backslash in it is not matched and stays as sent. The leading quote
@@ -128,4 +129,22 @@ export function stripTrackingParams(text) {
     if (kept.length) return stripAllBut(text, kept);
   }
   return text.replace(TRACKING_PARAMS_RE, TRACKING_PARAMS_EMPTY);
+}
+
+// A preview left playing on a tile opens its video by itself after 39 s, and
+// this flag in its command has the preview itself carried on as the video.
+const SEAMLESS_KEY = '"forceSeamlessAutotransition"';
+const SEAMLESS_RE = /"forceSeamlessAutotransition"\s*:\s*true/g;
+const LOADED_ANEW = '"forceSeamlessAutotransition":false,"fadeoutDurationMs":1';
+
+/**
+ * The JSON text with that flag off in every preview's command, for Force Max Quality: the video is
+ * then loaded, as OK on the tile loads it, and plays at its best quality, where a preview carried
+ * on kept its own low one for about 30 s (NicholasBly/youtube-webos#114, #236). Without the flag
+ * YouTube also fades the preview's sound out over its last 6 s, which end just after the opening:
+ * the fade is cut to its last moment. Measured by foxi69 on a webOS 26 TV: 4 of 5 opened this way
+ * played at 2160p within 13 s, with a pause of 2 to 7 s for the load.
+ */
+export function loadOpenedPreviews(text) {
+  return text.indexOf(SEAMLESS_KEY) === -1 ? text : text.replace(SEAMLESS_RE, LOADED_ANEW);
 }

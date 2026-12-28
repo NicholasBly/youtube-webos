@@ -2,7 +2,7 @@
 
 Part of the [code map](../CODEMAP.md), generated from the source by `tools/codemap.mjs`: do not edit it by hand.
 
-Modules: [features/screensaver-fix/decoder-stall.js](#mod-decoder-stall-js), [features/screensaver-fix/index.js](#mod-index-js), [features/screensaver-fix/log.js](#mod-log-js), [features/screensaver-fix/shorts-keep-alive.js](#mod-shorts-keep-alive-js)
+Modules: [features/screensaver-fix/decoder-stall.js](#mod-decoder-stall-js), [features/screensaver-fix/index.js](#mod-index-js), [features/screensaver-fix/log.js](#mod-log-js), [features/screensaver-fix/shorts-keep-alive.js](#mod-shorts-keep-alive-js), [features/screensaver-fix/tv-power.js](#mod-tv-power-js)
 
 <a id="mod-decoder-stall-js"></a>
 
@@ -54,9 +54,9 @@ A &lt;video> started playing: after a long pause, check that its clock moves.
 
 ## features/screensaver-fix/index.js
 
-> Keeps the screensaver off. On webOS it kicks in when the &lt;video> does not fill the screen, so this file resizes the watch-page &lt;video> to the screen whenever its inline style changes; shorts-keep-alive.js handles Shorts, and decoder-stall.js the frozen picture after a video screensaver did run.
+> Keeps the screensaver off. On webOS it kicks in when the &lt;video> does not fill the screen, so this file resizes the watch-page &lt;video> to the screen whenever its inline style changes; shorts-keep-alive.js handles Shorts, tv-power.js asks the TV itself, and decoder-stall.js handles the frozen picture after a video screensaver did run.
 
-177 lines · imports [features/screensaver-fix/decoder-stall.js](#mod-decoder-stall-js), [core/selectors.js](core.md#mod-selectors-js), [core/page-state.js](core.md#mod-page-state-js), [core/dom.js](core.md#mod-dom-js), [features/screensaver-fix/shorts-keep-alive.js](#mod-shorts-keep-alive-js), [features/screensaver-fix/log.js](#mod-log-js) · imported by [userScript.js](app.md#mod-userscript-js)
+179 lines · imports [features/screensaver-fix/decoder-stall.js](#mod-decoder-stall-js), [features/screensaver-fix/tv-power.js](#mod-tv-power-js), [core/selectors.js](core.md#mod-selectors-js), [core/page-state.js](core.md#mod-page-state-js), [core/dom.js](core.md#mod-dom-js), [features/screensaver-fix/shorts-keep-alive.js](#mod-shorts-keep-alive-js), [features/screensaver-fix/log.js](#mod-log-js) · imported by [userScript.js](app.md#mod-userscript-js)
 
 **At load:**
 
@@ -65,21 +65,21 @@ A &lt;video> started playing: after a long pause, check that its clock moves.
 - **Browser:** `MutationObserver`, `setTimeout`, `requestAnimationFrame`
 
 <a id="fn-index-js-isplayerhidden"></a>
-**`isPlayerHidden(video)`** · function · L14–16
+**`isPlayerHidden(video)`** · function · L16–18
 
 Whether YouTube has hidden the &lt;video> (display none, or moved off screen to a negative top).
 
 - **Called by:** [at load](#mod-index-js)
 
 <a id="fn-index-js-readscreensize"></a>
-**`readScreenSize()`** · function · L29–32
+**`readScreenSize()`** · function · L31–34
 
 Reads the window size, in px, for the screensaver check.
 
 - **Called by:** [at load](#mod-index-js)
 
 <a id="fn-index-js-holdsvideo"></a>
-**`holdsVideo(node)`** · arrow · L92–93
+**`holdsVideo(node)`** · arrow · L94–95
 
 The &lt;video> itself, or a subtree mounted with it inside.
 
@@ -87,7 +87,7 @@ The &lt;video> itself, or a subtree mounted with it inside.
 - **Browser:** `querySelector`
 
 <a id="fn-index-js-classifypage"></a>
-**`classifyPage()`** · function · L101–105
+**`classifyPage()`** · function · L103–107
 
 WATCH, SHORTS or OTHER, from the page classes.
 
@@ -95,14 +95,14 @@ WATCH, SHORTS or OTHER, from the page classes.
 - **Called by:** [updateState](#fn-index-js-updatestate)
 
 <a id="fn-index-js-unbindvideo"></a>
-**`unbindVideo()`** · function · L108–111
+**`unbindVideo()`** · function · L110–113
 
 Stops following the bound &lt;video>.
 
 - **Called by:** [updateState](#fn-index-js-updatestate)
 
 <a id="fn-index-js-findwatchvideo"></a>
-**`findWatchVideo()`** · function, async · L114–132
+**`findWatchVideo()`** · function, async · L116–134
 
 The watch page's &lt;video>, waited for when it has not mounted yet; null when it never does.
 
@@ -112,7 +112,7 @@ The watch page's &lt;video>, waited for when it has not mounted yet; null when i
 - **Browser:** `querySelector`
 
 <a id="fn-index-js-bindwatchvideo"></a>
-**`bindWatchVideo()`** · function, async · L135–148
+**`bindWatchVideo()`** · function, async · L137–150
 
 Follows the style of the watch page's &lt;video>, once it is there.
 
@@ -120,7 +120,7 @@ Follows the style of the watch page's &lt;video>, once it is there.
 - **Called by:** [updateState](#fn-index-js-updatestate)
 
 <a id="fn-index-js-updatestate"></a>
-**`updateState()`** · function, async · L151–169
+**`updateState()`** · function, async · L153–171
 
 The page changed (or the &lt;video> was remounted): the keep-alive and the video binding follow.
 
@@ -133,7 +133,7 @@ The page changed (or the &lt;video> was remounted): the keep-alive and the video
 
 > The logger of the feature's modules: their messages carry [ScreensaverFix] (core/log.js).
 
-4 lines · imports [core/log.js](core.md#mod-log-js) · imported by [features/screensaver-fix/decoder-stall.js](#mod-decoder-stall-js), [features/screensaver-fix/index.js](#mod-index-js), [features/screensaver-fix/shorts-keep-alive.js](#mod-shorts-keep-alive-js)
+4 lines · imports [core/log.js](core.md#mod-log-js) · imported by [features/screensaver-fix/decoder-stall.js](#mod-decoder-stall-js), [features/screensaver-fix/index.js](#mod-index-js), [features/screensaver-fix/shorts-keep-alive.js](#mod-shorts-keep-alive-js), [features/screensaver-fix/tv-power.js](#mod-tv-power-js)
 
 **At load:**
 
@@ -156,3 +156,51 @@ Starts (or stops) the Shorts keep-alive: every 30 s while a Short plays, a yello
 - **Called by:** [features/screensaver-fix/index.js › updateState](#fn-index-js-updatestate)
 - **Selectors:** `PLAYER_ID`
 - **Browser:** `setInterval`, `setTimeout`
+
+<a id="mod-tv-power-js"></a>
+
+## features/screensaver-fix/tv-power.js
+
+> The TV's own word before a screensaver: its power service tells the clients registered for it that one is about to start, and an answer of `ack: false` holds it off, as Kodi does on webOS. For the TVs that ignore the yellow key of shorts-keep-alive.js, where a longer Short ended in the screensaver (NicholasBly/youtube-webos#46). Best effort: without the service bridge (a browser), or on a TV that refuses the call to this app, nothing changes. From foxi69's fork.
+
+69 lines · imports [core/page-state.js](core.md#mod-page-state-js), [core/dom.js](core.md#mod-dom-js), [features/screensaver-fix/log.js](#mod-log-js) · imported by [features/screensaver-fix/index.js](#mod-index-js)
+
+**At load:**
+
+- **Calls:** [register](#fn-tv-power-js-register)
+
+<a id="fn-tv-power-js-callpowerservice"></a>
+**`callPowerService(method, params, onAnswer)`** · function · L20–34
+
+Calls a method of the TV's power service; `onAnswer` gets each of its answers, parsed.
+
+- **Called by:** [onPowerAnswer](#fn-tv-power-js-onpoweranswer), [register](#fn-tv-power-js-register)
+
+<a id="fn-tv-power-js-callpowerservice-bridge-onservicecallback"></a>
+**`callPowerService.bridge.onservicecallback(text)`** · assigned · L23–31
+
+One answer of the service, as JSON text.
+
+<a id="fn-tv-power-js-isvideoplaying"></a>
+**`isVideoPlaying()`** · function · L37–41
+
+Whether a video plays on its own page: a preview on Home does not keep the TV awake.
+
+- **Calls:** [core/dom.js › getVideo](core.md#fn-dom-js-getvideo), [core/page-state.js › isShortsPage](core.md#fn-page-state-js-isshortspage), [core/page-state.js › isWatchPage](core.md#fn-page-state-js-iswatchpage)
+- **Called by:** [onPowerAnswer](#fn-tv-power-js-onpoweranswer)
+
+<a id="fn-tv-power-js-onpoweranswer"></a>
+**`onPowerAnswer({ timestamp })`** · function · L47–56
+
+An answer of the subscription: the first only confirms it (or refuses), one with a timestamp announces a screensaver and is answered under it.
+
+- **Calls:** [callPowerService](#fn-tv-power-js-callpowerservice), [isVideoPlaying](#fn-tv-power-js-isvideoplaying)
+- **Called by:** [register](#fn-tv-power-js-register)
+
+<a id="fn-tv-power-js-register"></a>
+**`register()`** · function · L59–67
+
+Registers the app with the power service, once, for the life of the page.
+
+- **Calls:** [callPowerService](#fn-tv-power-js-callpowerservice), [onPowerAnswer](#fn-tv-power-js-onpoweranswer)
+- **Called by:** [at load](#mod-tv-power-js)

@@ -408,7 +408,7 @@ A synthetic Enter on the element; sendKey() flags it, so handleNavigation ignore
 
 > Finding the description panel and watching it: one look, a bounded poll as the safety net, a MutationObserver for its content and an IntersectionObserver for when it is actually on screen. `ryd` is the instance.
 
-187 lines · imports [features/return-dislike/constants.js](#mod-constants-js), [core/disposables.js](core.md#mod-disposables-js), [core/dom.js](core.md#mod-dom-js), [features/return-dislike/injection.js](#mod-injection-js), [features/return-dislike/navigation.js](#mod-navigation-js), [features/return-dislike/panel-dom.js](#mod-panel-dom-js) · imported by [features/return-dislike/focus-tracking.js](#mod-focus-tracking-js), [features/return-dislike/index.js](#mod-index-js)
+194 lines · imports [features/return-dislike/constants.js](#mod-constants-js), [core/disposables.js](core.md#mod-disposables-js), [core/dom.js](core.md#mod-dom-js), [features/return-dislike/injection.js](#mod-injection-js), [features/return-dislike/navigation.js](#mod-navigation-js), [features/return-dislike/panel-dom.js](#mod-panel-dom-js) · imported by [features/return-dislike/focus-tracking.js](#mod-focus-tracking-js), [features/return-dislike/index.js](#mod-index-js)
 
 <a id="fn-panel-observer-js-resetmenucache"></a>
 **`resetMenuCache(ryd)`** · function · L15–20
@@ -475,31 +475,38 @@ The panel's content, for rows being re-rendered under the factoid.
 - **Called by:** [setupPanel](#fn-panel-observer-js-setuppanel)
 - **Browser:** `MutationObserver`
 
+<a id="fn-panel-observer-js-isonscreen"></a>
+**`isOnScreen({ isIntersecting, intersectionRatio })`** · arrow · L128–129
+
+Whether an observer's entry has the panel on screen: webOS 4's (Chrome 53) says only how much.
+
+- **Called by:** [watchPanelVisibility](#fn-panel-observer-js-watchpanelvisibility)
+
 <a id="fn-panel-observer-js-watchpanelvisibility"></a>
-**`watchPanelVisibility(ryd, panelElement)`** · function · L125–146
+**`watchPanelVisibility(ryd, panelElement)`** · function · L132–153
 
 The panel coming on screen: inject then, and pick up a focus already inside.
 
-- **Calls:** [features/return-dislike/injection.js › checkAndInjectDislike](#fn-injection-js-checkandinjectdislike), [features/return-dislike/navigation.js › updateVisualState](#fn-navigation-js-updatevisualstate), [features/return-dislike/panel-dom.js › closestMenuItem](#fn-panel-dom-js-closestmenuitem)
+- **Calls:** [features/return-dislike/injection.js › checkAndInjectDislike](#fn-injection-js-checkandinjectdislike), [features/return-dislike/navigation.js › updateVisualState](#fn-navigation-js-updatevisualstate), [features/return-dislike/panel-dom.js › closestMenuItem](#fn-panel-dom-js-closestmenuitem), [isOnScreen](#fn-panel-observer-js-isonscreen)
 - **Called by:** [setupPanel](#fn-panel-observer-js-setuppanel)
 - **Browser:** `IntersectionObserver`
 
 <a id="fn-panel-observer-js-disconnectpanelobservers"></a>
-**`disconnectPanelObservers(ryd)`** · function · L149–153
+**`disconnectPanelObservers(ryd)`** · function · L156–160
 
 The panel's observers, disconnected when the panel is let go of.
 
 - **Called by:** [releasePanel](#fn-panel-observer-js-releasepanel)
 
 <a id="fn-panel-observer-js-ownmutations"></a>
-**`ownMutations(ryd, mutations)`** · function · L160–171
+**`ownMutations(ryd, mutations)`** · function · L167–178
 
 Whether every record is one of the instance's own writes: the factoid going in, or its text being replaced. Those would otherwise schedule an injection pass that finds the factoid in place and does nothing.
 
 - **Called by:** [handlePanelMutation](#fn-panel-observer-js-handlepanelmutation)
 
 <a id="fn-panel-observer-js-handlepanelmutation"></a>
-**`handlePanelMutation(ryd, mutations)`** · function · L177–187
+**`handlePanelMutation(ryd, mutations)`** · function · L184–194
 
 The panel's content changed (not by this code): drops the menu cache and re-checks the factoid, debounced.
 

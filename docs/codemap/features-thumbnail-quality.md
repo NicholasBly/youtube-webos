@@ -92,7 +92,7 @@ Saves a pending change now (the app is going to the background).
 
 > Where each InnerTube response type keeps its thumbnails: the known paths per type, the bounded scan for shapes no path matched, and the entry point the JSON.parse hook calls.
 
-362 lines · imports [features/thumbnail-quality/constants.js](#mod-constants-js), [core/innertube.js](core.md#mod-innertube-js), [features/thumbnail-quality/state.js](#mod-state-js), [features/thumbnail-quality/probes.js](#mod-probes-js), [features/thumbnail-quality/promotion.js](#mod-promotion-js), [features/thumbnail-quality/rewrite.js](#mod-rewrite-js), [features/thumbnail-quality/log.js](#mod-log-js)
+387 lines · imports [features/thumbnail-quality/constants.js](#mod-constants-js), [core/innertube.js](core.md#mod-innertube-js), [features/thumbnail-quality/state.js](#mod-state-js), [features/thumbnail-quality/probes.js](#mod-probes-js), [features/thumbnail-quality/promotion.js](#mod-promotion-js), [features/thumbnail-quality/rewrite.js](#mod-rewrite-js), [features/thumbnail-quality/log.js](#mod-log-js)
 
 <a id="fn-dispatch-js-upgradeitem"></a>
 **`upgradeItem(item)`** · function · L26–53
@@ -175,23 +175,30 @@ Called for every response rather than only for responseType 'CONTINUATION', beca
 - **Calls:** [core/innertube.js › getByPath](core.md#fn-innertube-js-getbypath), [upgradeItems](#fn-dispatch-js-upgradeitems), [upgradeSectionList](#fn-dispatch-js-upgradesectionlist)
 - **Called by:** [upgradeResponseThumbnails](#fn-dispatch-js-upgraderesponsethumbnails)
 
+<a id="fn-dispatch-js-worthscanning"></a>
+**`worthScanning()`** · function · L229–235
+
+Whether a fallback scan of the current response can find anything: its JSON text names the thumbnail host. One native scan of the text, made only when a scan is about to run and once per response, in place of walks of up to SCAN_MAX_NODES nodes each (one per section the paths could not read) over a response that holds no video thumbnail: a settings page, comments under a key no path names, a shelf of channels.
+
+- **Called by:** [scanForThumbnails](#fn-dispatch-js-scanforthumbnails)
+
 <a id="fn-dispatch-js-scanforthumbnails"></a>
-**`scanForThumbnails(root)`** · function · L223–250
+**`scanForThumbnails(root)`** · function · L242–269
 
 Last-resort bounded walk, used only when the schema paths produced nothing. Keeps the module working through an InnerTube reshuffle instead of silently doing nothing, without ever putting a full traversal on the hot path.
 
-- **Calls:** [features/thumbnail-quality/rewrite.js › upgradeContainer](#fn-rewrite-js-upgradecontainer)
+- **Calls:** [worthScanning](#fn-dispatch-js-worthscanning), [features/thumbnail-quality/rewrite.js › upgradeContainer](#fn-rewrite-js-upgradecontainer)
 - **Called by:** [upgradeByType](#fn-dispatch-js-upgradebytype), [upgradeSectionList](#fn-dispatch-js-upgradesectionlist)
 
 <a id="fn-dispatch-js-scanroot"></a>
-**`scanRoot(data, type)`** · function · L260–269
+**`scanRoot(data, type)`** · function · L279–288
 
 Where the thumbnail scan of a response type starts: down SCAN_FROM's path as far as it exists.
 
 - **Called by:** [upgradeByType](#fn-dispatch-js-upgradebytype)
 
 <a id="fn-dispatch-js-upgradebytype"></a>
-**`upgradeByType(data, type, textLength)`** · function · L277–327
+**`upgradeByType(data, type, textLength)`** · function · L296–346
 
 The thumbnails at the known paths of `type`, rewritten; the count. A type whose paths reach no item list at all gets the bounded scan, an unknown type gets it when the body is large enough to be worth one, and a type with nothing to find gets neither.
 
@@ -199,9 +206,9 @@ The thumbnails at the known paths of `type`, rewritten; the count. A type whose 
 - **Called by:** [upgradeResponseThumbnails](#fn-dispatch-js-upgraderesponsethumbnails)
 
 <a id="fn-dispatch-js-upgraderesponsethumbnails"></a>
-**`upgradeResponseThumbnails(data, responseType, textLength)`** · function, exported · L335–362
+**`upgradeResponseThumbnails(data, responseType, textLength, text)`** · function, exported · L355–387
 
-Entry point called from the JSON.parse hook in adblock/parse-hook.js. `responseType` is the type adblock already detected, so this costs no extra detection pass; `textLength` is the length of the JSON text, which the hook already has.
+Entry point called from the JSON.parse hook in adblock/parse-hook.js. `responseType` is the type adblock already detected, so this costs no extra detection pass; `textLength` is the length of the JSON text, which the hook already has, and `text` the text itself, which a fallback scan asks whether it is worth running (worthScanning).
 
 - **Calls:** [upgradeByType](#fn-dispatch-js-upgradebytype), [upgradeContinuation](#fn-dispatch-js-upgradecontinuation), [features/thumbnail-quality/probes.js › deferProbes](#fn-probes-js-deferprobes), [features/thumbnail-quality/promotion.js › schedulePromotionSweep](#fn-promotion-js-schedulepromotionsweep)
 - **Called by:** [features/adblock/parse-hook.js › filterResponse](features-adblock.md#fn-parse-hook-js-filterresponse)
@@ -323,32 +330,32 @@ Milliseconds left on the navigation pause; 0 when the remote is quiet.
 
 > How a rung's existence is checked: a HEAD request off screen, an image load on screen, and the mode's best rung resolved against the floor.
 
-113 lines · imports [features/thumbnail-quality/constants.js](#mod-constants-js), [features/thumbnail-quality/ladder.js](#mod-ladder-js), [features/thumbnail-quality/state.js](#mod-state-js) · imported by [features/thumbnail-quality/probes.js](#mod-probes-js)
+115 lines · imports [features/thumbnail-quality/constants.js](#mod-constants-js), [features/thumbnail-quality/ladder.js](#mod-ladder-js), [features/thumbnail-quality/state.js](#mod-state-js) · imported by [features/thumbnail-quality/probes.js](#mod-probes-js)
 
 <a id="fn-probe-transport-js-headexists"></a>
-**`headExists(url)`** · function · L20–52
+**`headExists(url)`** · function · L21–54
 
 Whether the URL exists, by a HEAD request: true, false, UNKNOWN, or null when the answer carried no readable Content-Length (a cross-origin answer on Chromium 38 and 53), in which case the caller loads the image instead. A grey placeholder answered 200 with a tiny body counts as missing too.
 
 - **Browser:** `XMLHttpRequest`
 
 <a id="fn-probe-transport-js-headexists-xhr-onload"></a>
-**`headExists.xhr.onload()`** · assigned · L36–40
+**`headExists.xhr.onload()`** · assigned · L37–42
 
-A 2xx answer: whether the file is bigger than YouTube's grey placeholder (null when the size is not given); anything else is missing.
+A 2xx answer: whether the file is bigger than YouTube's grey placeholder (null when the size is not given); a 404: missing; anything else is no answer.
 
 <a id="fn-probe-transport-js-headexists-xhr-onerror"></a>
-**`headExists.xhr.onerror()`** · assigned · L42–42
+**`headExists.xhr.onerror()`** · assigned · L44–44
 
 A network error: unknown.
 
 <a id="fn-probe-transport-js-headexists-xhr-ontimeout"></a>
-**`headExists.xhr.ontimeout()`** · assigned · L45–45
+**`headExists.xhr.ontimeout()`** · assigned · L47–47
 
 A timeout: unknown.
 
 <a id="fn-probe-transport-js-imageexists"></a>
-**`imageExists(url)`** · function · L67–97
+**`imageExists(url)`** · function · L69–99
 
 Whether the URL exists, by loading the image.
 
@@ -359,28 +366,28 @@ Used for tiles the app has already rendered. In the modes that draw unproven run
 - **Browser:** `Image`, `setTimeout`
 
 <a id="fn-probe-transport-js-imageexists-finish"></a>
-**`imageExists.finish(ok)`** · arrow · L80–87
+**`imageExists.finish(ok)`** · arrow · L82–89
 
 Settles the probe once, with its timer and the image's handlers cleared.
 
 - **Called by:** [imageExists](#fn-probe-transport-js-imageexists), [imageExists.img.onerror](#fn-probe-transport-js-imageexists-img-onerror), [imageExists.img.onload](#fn-probe-transport-js-imageexists-img-onload)
 
 <a id="fn-probe-transport-js-imageexists-img-onload"></a>
-**`imageExists.img.onload()`** · assigned · L90–90
+**`imageExists.img.onload()`** · assigned · L92–92
 
 A missing derivative can also come back 200 with a grey placeholder, which loads fine and has to be caught on its dimensions instead.
 
 - **Calls:** [imageExists.finish](#fn-probe-transport-js-imageexists-finish)
 
 <a id="fn-probe-transport-js-imageexists-img-onerror"></a>
-**`imageExists.img.onerror()`** · assigned · L93–93
+**`imageExists.img.onerror()`** · assigned · L95–95
 
 The image failed to load: unknown (a 404 and a network error look the same to an &lt;img>).
 
 - **Calls:** [imageExists.finish](#fn-probe-transport-js-imageexists-finish)
 
 <a id="fn-probe-transport-js-resolvequality"></a>
-**`resolveQuality(videoId, onScreen)`** · function, async, exported · L105–113
+**`resolveQuality(videoId, onScreen)`** · function, async, exported · L107–115
 
 The mode's best rung if it exists, else the guaranteed floor. On screen the image is asked (imageExists: cached in Fast mode, the promotion's own load otherwise); off screen a HEAD, because an &lt;img> there would pull down a full image nobody is looking at.
 
@@ -589,7 +596,7 @@ Rewrite every URL in a thumbnail container in place. Handles both `{ thumbnails:
 
 > Everything the thumbnail modules share and mutate: the current mode, the verification caches and queues, timers and budgets. Scalars live on `state` so every module reads the same value; collections are exported directly.
 
-90 lines · imports [core/config.js](core.md#mod-config-js), [features/thumbnail-quality/ladder.js](#mod-ladder-js) · imported by [features/thumbnail-quality/cache.js](#mod-cache-js), [features/thumbnail-quality/dispatch.js](#mod-dispatch-js), [features/thumbnail-quality/index.js](#mod-index-js), [features/thumbnail-quality/navigation-pause.js](#mod-navigation-pause-js), [features/thumbnail-quality/probe-transport.js](#mod-probe-transport-js), [features/thumbnail-quality/probes.js](#mod-probes-js), [features/thumbnail-quality/promotion.js](#mod-promotion-js), [features/thumbnail-quality/rendered.js](#mod-rendered-js), [features/thumbnail-quality/rewrite.js](#mod-rewrite-js)
+96 lines · imports [core/config.js](core.md#mod-config-js), [features/thumbnail-quality/ladder.js](#mod-ladder-js) · imported by [features/thumbnail-quality/cache.js](#mod-cache-js), [features/thumbnail-quality/dispatch.js](#mod-dispatch-js), [features/thumbnail-quality/index.js](#mod-index-js), [features/thumbnail-quality/navigation-pause.js](#mod-navigation-pause-js), [features/thumbnail-quality/probe-transport.js](#mod-probe-transport-js), [features/thumbnail-quality/probes.js](#mod-probes-js), [features/thumbnail-quality/promotion.js](#mod-promotion-js), [features/thumbnail-quality/rendered.js](#mod-rendered-js), [features/thumbnail-quality/rewrite.js](#mod-rewrite-js)
 
 **At load:**
 
@@ -597,7 +604,7 @@ Rewrite every URL in a thumbnail container in place. Handles both `{ thumbnails:
 - **Settings:** reads `thumbnailQualityMode`, `upgradeThumbnails`
 
 <a id="fn-state-js-clearstatetimer"></a>
-**`clearStateTimer(name)`** · function, exported · L56–61
+**`clearStateTimer(name)`** · function, exported · L62–67
 
 Clears the timer in `state[name]`, if one is set.
 

@@ -386,28 +386,27 @@ const legacy = flavour === 'legacy';
     );
   }
   {
-    // A 200 whose body is not the list the endpoint returns. The retries
-    // after 2 s and 4 s at a 20th.
+    // A 200 whose body is not the list the endpoint returns. The retries at a 200th.
     const p = sponsorBlockPage([seg('sponsor', 20, 30)], {}, 40, {
       body: { message: 'not a list' },
-      timers: { scale: 20, from: 500 }
+      timers: { scale: 200, from: 500 }
     });
     await p.ready();
     await waitFor(() => p.sb() === null, 3000);
     t(
-      'an answer that is not a list is asked for twice more, then ends the handler, with no error',
-      p.sb() === null && !p.overlay() && p.requests.length === 3,
+      'an answer that is not a list is asked for five times more, then ends the handler, with no error',
+      p.sb() === null && !p.overlay() && p.requests.length === 6,
       p.requests.length + ' request(s)'
     );
   }
   {
-    // The retries after 2 s and 4 s at a 20th. The timers are recorded
-    // unscaled, each with the number of API requests made before it.
+    // The retries at a 200th. The timers are recorded unscaled, each with the
+    // number of API requests made before it.
     const timers = [];
     let asked = 0;
     const p = sponsorBlockPage([seg('sponsor', 20, 30)], {}, 40, {
       apiStatus: 500,
-      timers: { scale: 20, from: 500 },
+      timers: { scale: 200, from: 500 },
       setup(w) {
         const setTimeout = w.setTimeout;
         const fetch = w.fetch;
@@ -425,14 +424,15 @@ const legacy = flavour === 'legacy';
     await waitFor(() => p.sb() === null, 3000);
     const servers = p.requests.map((u) => (/sponsorblock\.inf\.re/.test(u) ? 'p' : 'f')).join('');
     t(
-      '500 from both servers: both asked again twice, primary first each time, then the handler gives up',
-      servers === 'pfpfpf' && p.sb() === null && !p.overlay(),
+      '500 from both servers: both asked again five times, primary first each time, then the handler gives up',
+      servers === 'pfpfpfpfpfpf' && p.sb() === null && !p.overlay(),
       servers
     );
+    // A TV back from standby can be without its network for half a minute.
     const after = (n, ms) => timers.some((x) => x.asked === n && x.ms === ms);
     t(
-      'the second round waits 2 s and the third 4 s',
-      after(2, 2000) && after(4, 4000),
+      'the rounds wait 2 s, 4 s, 15 s, 30 s and a minute',
+      after(2, 2000) && after(4, 4000) && after(6, 15000) && after(8, 30000) && after(10, 60000),
       timers.map((x) => x.asked + ':' + x.ms).join(',')
     );
   }

@@ -121,6 +121,13 @@ function watchPanelContent(ryd, panelElement) {
   );
 }
 
+// How much of the panel has to be on screen to count.
+const ON_SCREEN = 0.1;
+
+/** Whether an observer's entry has the panel on screen: webOS 4's (Chrome 53) says only how much. */
+const isOnScreen = ({ isIntersecting, intersectionRatio }) =>
+  isIntersecting === undefined ? intersectionRatio >= ON_SCREEN : isIntersecting;
+
 /** The panel coming on screen: inject then, and pick up a focus already inside. */
 function watchPanelVisibility(ryd, panelElement) {
   const observer = new IntersectionObserver(
@@ -128,7 +135,7 @@ function watchPanelVisibility(ryd, panelElement) {
       // A report for a panel let go of in the meantime is not this one's.
       if (ryd.isDestroyed || ryd.panelElement !== panelElement) return;
       // Hidden and shown again within one delivery: the last entry is the state.
-      if (entries[entries.length - 1].isIntersecting) {
+      if (isOnScreen(entries[entries.length - 1])) {
         checkAndInjectDislike(ryd, panelElement);
         if (panelElement.contains(document.activeElement)) {
           ryd.isPanelFocused = true;
@@ -140,7 +147,7 @@ function watchPanelVisibility(ryd, panelElement) {
         ryd.isPanelFocused = false;
       }
     },
-    { threshold: 0.1 }
+    { threshold: ON_SCREEN }
   );
   ryd.panelBag.observe(observer, panelElement);
 }

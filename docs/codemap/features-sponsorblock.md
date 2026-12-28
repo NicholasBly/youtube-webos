@@ -230,10 +230,10 @@ Stops the bounded poll for the progress bar, if one runs.
 
 > The blue key: the manual skip of an offered segment, the jump to the highlight, and the seek back to the previous segment.
 
-62 lines · imports [core/config.js](core.md#mod-config-js), [ui/toast/index.js](ui-toast.md#mod-index-js), [core/text.js](core.md#mod-text-js), [features/sponsorblock/constants.js](#mod-constants-js), [features/sponsorblock/skipping.js](#mod-skipping-js) · imported by [features/sponsorblock/index.js](#mod-index-js)
+74 lines · imports [core/config.js](core.md#mod-config-js), [ui/toast/index.js](ui-toast.md#mod-index-js), [core/text.js](core.md#mod-text-js), [features/sponsorblock/constants.js](#mod-constants-js), [features/sponsorblock/segments.js](#mod-segments-js), [features/sponsorblock/skipping.js](#mod-skipping-js) · imported by [features/sponsorblock/index.js](#mod-index-js)
 
 <a id="fn-blue-key-js-jumptohighlight"></a>
-**`jumpToHighlight(sb)`** · function, exported · L13–22
+**`jumpToHighlight(sb)`** · function, exported · L14–23
 
 Seeks to the video's highlight unless Highlight is set to Disable; false when there is no highlight (or no &lt;video>).
 
@@ -241,15 +241,23 @@ Seeks to the video's highlight unless Highlight is set to Disable; false when th
 - **Called by:** [manualSkipOrHighlight](#fn-blue-key-js-manualskiporhighlight), [features/sponsorblock/index.js › SponsorBlockHandler.applySegments](#fn-index-js-sponsorblockhandler-applysegments), [features/sponsorblock/index.js › SponsorBlockHandler.bindVideo](#fn-index-js-sponsorblockhandler-bindvideo)
 - **Settings:** uses `(all)`
 
+<a id="fn-blue-key-js-outermost"></a>
+**`outermost(sb, seg)`** · function · L29–33
+
+The segment to go back to for `seg`: itself, or the auto-skip one its start lies in. The two went in one jump, and from inside the longer one that jump would be made again at once.
+
+- **Calls:** [features/sponsorblock/segments.js › findSegmentAtTime](#fn-segments-js-findsegmentattime)
+- **Called by:** [skipToPreviousSegment](#fn-blue-key-js-skiptoprevioussegment)
+
 <a id="fn-blue-key-js-skiptoprevioussegment"></a>
-**`skipToPreviousSegment(sb)`** · function, exported · L25–44
+**`skipToPreviousSegment(sb)`** · function, exported · L36–56
 
 Seeks to the start of the previous segment and leaves it alone; false when there is none.
 
-- **Calls:** [core/text.js › capitalize](core.md#fn-text-js-capitalize), [ui/toast/index.js › showNotification](ui-toast.md#fn-index-js-shownotification)
+- **Calls:** [core/text.js › capitalize](core.md#fn-text-js-capitalize), [outermost](#fn-blue-key-js-outermost), [ui/toast/index.js › showNotification](ui-toast.md#fn-index-js-shownotification)
 
 <a id="fn-blue-key-js-manualskiporhighlight"></a>
-**`manualSkipOrHighlight(sb)`** · function, exported · L47–62
+**`manualSkipOrHighlight(sb)`** · function, exported · L59–74
 
 The blue key: skips the offered manual segment, else jumps to the highlight; false when neither applies.
 
@@ -333,14 +341,14 @@ Skips the segments at the very start of the video in one jump: the first segment
 
 > Endpoints, timing, the config key mapping, the fetch parameters and the colour a category is drawn in.
 
-100 lines · imports [core/config.js](core.md#mod-config-js) · imported by [features/sponsorblock/api.js](#mod-api-js), [features/sponsorblock/bar.js](#mod-bar-js), [features/sponsorblock/blue-key.js](#mod-blue-key-js), [features/sponsorblock/chain.js](#mod-chain-js), [features/sponsorblock/index.js](#mod-index-js), [features/sponsorblock/labels.js](#mod-labels-js), [features/sponsorblock/overlay.js](#mod-overlay-js), [features/sponsorblock/popup.js](#mod-popup-js), [features/sponsorblock/segments.js](#mod-segments-js), [features/sponsorblock/skipping.js](#mod-skipping-js)
+101 lines · imports [core/config.js](core.md#mod-config-js) · imported by [features/sponsorblock/api.js](#mod-api-js), [features/sponsorblock/bar.js](#mod-bar-js), [features/sponsorblock/blue-key.js](#mod-blue-key-js), [features/sponsorblock/chain.js](#mod-chain-js), [features/sponsorblock/index.js](#mod-index-js), [features/sponsorblock/labels.js](#mod-labels-js), [features/sponsorblock/overlay.js](#mod-overlay-js), [features/sponsorblock/popup.js](#mod-popup-js), [features/sponsorblock/segments.js](#mod-segments-js), [features/sponsorblock/skipping.js](#mod-skipping-js)
 
 **At load:**
 
 - **Settings:** uses `sbMode_sponsor`, `sbMode_intro`, `sbMode_outro`, `sbMode_interaction`, `sbMode_selfpromo`, `sbMode_musicofftopic`, `sbMode_preview`, `sbMode_filler`, `sbMode_hook`, `sbMode_highlight`, `enableMutedSegments`, `*Color`, `sbFullVideoLabel`, `sbShowTimeWithSkips`
 
 <a id="fn-constants-js-categorycolor"></a>
-**`categoryColor(category, fallback)`** · function, exported · L95–100
+**`categoryColor(category, fallback)`** · function, exported · L96–101
 
 The colour a category is drawn in: the user's setting when it is a hex colour (it lands in CSS, so nothing else is accepted), else the category's default, else `fallback` for a category the table does not know.
 
@@ -518,7 +526,7 @@ The blue key: skips the segment being offered, else jumps to the highlight (skip
 >
 > labels.css styles the two pseudo-elements and leaves `content` to this module (see the note there). A rule applies the moment a matching element exists, however often YouTube rebuilds it: no node to insert and lose to incremental-dom, no observer, no retry. One textContent write per change, about once per video. The badge colour is written into the rule rather than a custom property, which Chromium 38 (webOS 3) has not got.
 
-257 lines · imports [core/config.js](core.md#mod-config-js), [core/log.js](core.md#mod-log-js), [core/text.js](core.md#mod-text-js), [core/selectors.js](core.md#mod-selectors-js), [features/sponsorblock/constants.js](#mod-constants-js) · imported by [features/sponsorblock/index.js](#mod-index-js), [features/sponsorblock/overlay.js](#mod-overlay-js)
+258 lines · imports [core/config.js](core.md#mod-config-js), [core/log.js](core.md#mod-log-js), [core/text.js](core.md#mod-text-js), [core/selectors.js](core.md#mod-selectors-js), [features/sponsorblock/constants.js](#mod-constants-js) · imported by [features/sponsorblock/index.js](#mod-index-js), [features/sponsorblock/overlay.js](#mod-overlay-js)
 
 **At load:**
 
@@ -577,7 +585,7 @@ The category to show for a video that is entirely one category (sponsor first, b
 - **Called by:** [buildCss](#fn-labels-js-buildcss)
 
 <a id="fn-labels-js-buildcss"></a>
-**`buildCss(segments, duration)`** · function · L189–215
+**`buildCss(segments, duration)`** · function · L189–216
 
 Build the rules for the current state. Empty string means "show nothing".
 
@@ -586,28 +594,28 @@ Build the rules for the current state. Empty string means "show nothing".
 - **Settings:** reads `sbFullVideoLabel`, `sbShowTimeWithSkips`
 
 <a id="fn-labels-js-sponsorblocklabels-constructor"></a>
-**`SponsorBlockLabels.constructor()`** · method · L219–222
+**`SponsorBlockLabels.constructor()`** · method · L220–223
 
 No &lt;style> element until there is something to write.
 
 - **Called by:** [at load](#mod-labels-js)
 
 <a id="fn-labels-js-sponsorblocklabels-write"></a>
-**`SponsorBlockLabels.write(css)`** · method · L228–244
+**`SponsorBlockLabels.write(css)`** · method · L229–245
 
 Puts `css` in the labels' &lt;style> element (creating it when needed); unchanged CSS is not written again.
 
 - **Called by:** [SponsorBlockLabels.clear](#fn-labels-js-sponsorblocklabels-clear), [SponsorBlockLabels.update](#fn-labels-js-sponsorblocklabels-update)
 
 <a id="fn-labels-js-sponsorblocklabels-update"></a>
-**`SponsorBlockLabels.update(segments, duration)`** · method · L247–249
+**`SponsorBlockLabels.update(segments, duration)`** · method · L248–250
 
 Recomputes both readouts (the handler's updateLabels says when).
 
 - **Calls:** [SponsorBlockLabels.write](#fn-labels-js-sponsorblocklabels-write), [buildCss](#fn-labels-js-buildcss)
 
 <a id="fn-labels-js-sponsorblocklabels-clear"></a>
-**`SponsorBlockLabels.clear()`** · method · L252–254
+**`SponsorBlockLabels.clear()`** · method · L253–255
 
 Removes every label.
 
@@ -774,7 +782,7 @@ Shows or hides the popup (the options panel shows it beside the SponsorBlock pag
 
 > Segment math, touching nothing but the handler's segment fields: which segments are skippable under the current settings, where the playhead is relative to them, and the end clamp. The chain at the start is chain.js.
 
-139 lines · imports [core/config.js](core.md#mod-config-js), [core/text.js](core.md#mod-text-js), [features/sponsorblock/constants.js](#mod-constants-js) · imported by [features/sponsorblock/index.js](#mod-index-js), [features/sponsorblock/popup.js](#mod-popup-js), [features/sponsorblock/skipping.js](#mod-skipping-js), [features/sponsorblock/video-events.js](#mod-video-events-js)
+139 lines · imports [core/config.js](core.md#mod-config-js), [core/text.js](core.md#mod-text-js), [features/sponsorblock/constants.js](#mod-constants-js) · imported by [features/sponsorblock/blue-key.js](#mod-blue-key-js), [features/sponsorblock/index.js](#mod-index-js), [features/sponsorblock/popup.js](#mod-popup-js), [features/sponsorblock/skipping.js](#mod-skipping-js), [features/sponsorblock/video-events.js](#mod-video-events-js)
 
 <a id="fn-segments-js-categoryname"></a>
 **`categoryName(category)`** · function, exported · L13–15
@@ -812,7 +820,7 @@ Rebuilds `sb.skipSegments` from the API's segments and the settings: the segment
 
 Index of the segment `time` is in, or -1. Segments overlap (a self-promo inside a sponsor, say), so this is a scan rather than a binary search, and when several contain the time a manual one wins over an auto-skip one, which wins over a muted one: a skip must stop at a manual segment, and a skip takes a muted part with it.
 
-- **Called by:** [features/sponsorblock/skipping.js › aimAt](#fn-skipping-js-aimat), [features/sponsorblock/skipping.js › findCurrentSegment](#fn-skipping-js-findcurrentsegment)
+- **Called by:** [features/sponsorblock/blue-key.js › outermost](#fn-blue-key-js-outermost), [features/sponsorblock/skipping.js › aimAt](#fn-skipping-js-aimat), [features/sponsorblock/skipping.js › findCurrentSegment](#fn-skipping-js-findcurrentsegment)
 
 <a id="fn-segments-js-findnextsegmentindex"></a>
 **`findNextSegmentIndex(sb, time)`** · function, exported · L99–114
@@ -834,7 +842,7 @@ Clamps the segments to the video's duration, and short of it on the legacy engin
 
 > Playback-time behaviour: aiming at the next segment, the timeupdate listener, the per-frame loop near a segment and the skip itself, which the chain at the start (chain.js) takes too. The blue key is blue-key.js.
 
-316 lines · imports [core/config.js](core.md#mod-config-js), [ui/toast/index.js](ui-toast.md#mod-index-js), [core/text.js](core.md#mod-text-js), [features/sponsorblock/constants.js](#mod-constants-js), [features/sponsorblock/segments.js](#mod-segments-js), [features/sponsorblock/overlay.js](#mod-overlay-js), [features/sponsorblock/mute.js](#mod-mute-js) · imported by [features/sponsorblock/blue-key.js](#mod-blue-key-js), [features/sponsorblock/chain.js](#mod-chain-js), [features/sponsorblock/index.js](#mod-index-js), [features/sponsorblock/video-events.js](#mod-video-events-js)
+344 lines · imports [core/config.js](core.md#mod-config-js), [ui/toast/index.js](ui-toast.md#mod-index-js), [core/text.js](core.md#mod-text-js), [features/sponsorblock/constants.js](#mod-constants-js), [features/sponsorblock/segments.js](#mod-segments-js), [features/sponsorblock/overlay.js](#mod-overlay-js), [features/sponsorblock/mute.js](#mod-mute-js) · imported by [features/sponsorblock/blue-key.js](#mod-blue-key-js), [features/sponsorblock/chain.js](#mod-chain-js), [features/sponsorblock/index.js](#mod-index-js), [features/sponsorblock/video-events.js](#mod-video-events-js)
 
 <a id="fn-skipping-js-attachtimelistener"></a>
 **`attachTimeListener(sb)`** · function · L20–24
@@ -899,23 +907,31 @@ Re-aims from the playhead and re-arms the listener: after a seek, when playback 
 - **Calls:** [features/sponsorblock/mute.js › leaveMutedSegment](#fn-mute-js-leavemutedsegment), [aimAt](#fn-skipping-js-aimat), [attachTimeListener](#fn-skipping-js-attachtimelistener), [clearManualNotification](#fn-skipping-js-clearmanualnotification), [detachTimeListener](#fn-skipping-js-detachtimelistener)
 - **Called by:** [armSkipWatchdog](#fn-skipping-js-armskipwatchdog), [refreshSkipSegments](#fn-skipping-js-refreshskipsegments), [features/sponsorblock/video-events.js › bindVideoEvents](#fn-video-events-js-bindvideoevents), [features/sponsorblock/video-events.js › bindWindowEvents](#fn-video-events-js-bindwindowevents)
 
+<a id="fn-skipping-js-carrymanualsegment"></a>
+**`carryManualSegment(sb, originalIndex)`** · function · L119–128
+
+After a rebuild of the skip list: the segment being offered is the one of the new list (the same API segment, with its end as clamped now), so the prompt on screen goes on offering it; or it is no longer a manual one (its mode changed, muted segments were switched) and the prompt goes with it. Without this the handler kept an object of the old list: the blue key skipped a segment the settings had just set aside, and the next timeupdate took the rebuilt segment for a new one and stacked a second prompt.
+
+- **Calls:** [clearManualNotification](#fn-skipping-js-clearmanualnotification)
+- **Called by:** [refreshSkipSegments](#fn-skipping-js-refreshskipsegments)
+
 <a id="fn-skipping-js-refreshskipsegments"></a>
-**`refreshSkipSegments(sb)`** · function, exported · L111–117
+**`refreshSkipSegments(sb)`** · function, exported · L131–139
 
 Rebuilds the skip list for the current settings and re-aims.
 
-- **Calls:** [features/sponsorblock/mute.js › leaveMutedSegment](#fn-mute-js-leavemutedsegment), [features/sponsorblock/segments.js › rebuildSkipSegments](#fn-segments-js-rebuildskipsegments), [resetSegmentTracking](#fn-skipping-js-resetsegmenttracking), [stopHighFreqLoop](#fn-skipping-js-stophighfreqloop)
+- **Calls:** [features/sponsorblock/mute.js › leaveMutedSegment](#fn-mute-js-leavemutedsegment), [features/sponsorblock/segments.js › rebuildSkipSegments](#fn-segments-js-rebuildskipsegments), [carryManualSegment](#fn-skipping-js-carrymanualsegment), [resetSegmentTracking](#fn-skipping-js-resetsegmenttracking), [stopHighFreqLoop](#fn-skipping-js-stophighfreqloop)
 - **Called by:** [features/sponsorblock/index.js › SponsorBlockHandler.applySegments](#fn-index-js-sponsorblockhandler-applysegments), [features/sponsorblock/index.js › SponsorBlockHandler.bindVideo](#fn-index-js-sponsorblockhandler-bindvideo), [features/sponsorblock/index.js › SponsorBlockHandler.setupConfigListeners.rebuild](#fn-index-js-sponsorblockhandler-setupconfiglisteners-rebuild), [features/sponsorblock/video-events.js › bindVideoEvents](#fn-video-events-js-bindvideoevents)
 
 <a id="fn-skipping-js-clearmanualnotification"></a>
-**`clearManualNotification(sb)`** · function, exported · L122–128
+**`clearManualNotification(sb)`** · function, exported · L144–150
 
 Removes the manual-skip prompt and forgets the segment it offered.
 
-- **Called by:** [features/sponsorblock/blue-key.js › manualSkipOrHighlight](#fn-blue-key-js-manualskiporhighlight), [features/sponsorblock/index.js › SponsorBlockHandler.destroy](#fn-index-js-sponsorblockhandler-destroy), [handleTimeUpdate](#fn-skipping-js-handletimeupdate), [resetSegmentTracking](#fn-skipping-js-resetsegmenttracking)
+- **Called by:** [features/sponsorblock/blue-key.js › manualSkipOrHighlight](#fn-blue-key-js-manualskiporhighlight), [features/sponsorblock/index.js › SponsorBlockHandler.destroy](#fn-index-js-sponsorblockhandler-destroy), [carryManualSegment](#fn-skipping-js-carrymanualsegment), [handleTimeUpdate](#fn-skipping-js-handletimeupdate), [resetSegmentTracking](#fn-skipping-js-resetsegmenttracking)
 
 <a id="fn-skipping-js-armskipwatchdog"></a>
-**`armSkipWatchdog(sb)`** · function, exported · L133–143
+**`armSkipWatchdog(sb)`** · function, exported · L155–165
 
 Safety net: if the media pipeline swallows the 'seeked' event for a programmatic skip (buffer stalls / near-EOS quirks on webOS), clear the isSkipping latch so the timeupdate pipeline keeps working.
 
@@ -924,14 +940,14 @@ Safety net: if the media pipeline swallows the 'seeked' event for a programmatic
 - **Browser:** `setTimeout`
 
 <a id="fn-skipping-js-clearskipwatchdog"></a>
-**`clearSkipWatchdog(sb)`** · function, exported · L146–151
+**`clearSkipWatchdog(sb)`** · function, exported · L168–173
 
 Stops the timer that catches a skip whose seek never completed.
 
 - **Called by:** [features/sponsorblock/index.js › SponsorBlockHandler.destroy](#fn-index-js-sponsorblockhandler-destroy), [features/sponsorblock/video-events.js › bindVideoEvents](#fn-video-events-js-bindvideoevents)
 
 <a id="fn-skipping-js-findcurrentsegment"></a>
-**`findCurrentSegment(sb, currentTime)`** · function · L160–165
+**`findCurrentSegment(sb, currentTime)`** · function · L182–187
 
 Index of the segment `currentTime` is in. The predicted one is trusted when it is a manual segment; otherwise the scan decides, since a manual segment nested in the predicted one takes precedence (see findSegmentAtTime).
 
@@ -939,7 +955,7 @@ Index of the segment `currentTime` is in. The predicted one is trusted when it i
 - **Called by:** [handleTimeUpdate](#fn-skipping-js-handletimeupdate)
 
 <a id="fn-skipping-js-announcesegment"></a>
-**`announceSegment(sb, seg)`** · function · L168–174
+**`announceSegment(sb, seg)`** · function · L190–196
 
 The manual-skip prompt for a segment that is not auto-skipped.
 
@@ -947,7 +963,7 @@ The manual-skip prompt for a segment that is not auto-skipped.
 - **Called by:** [handleTimeUpdate](#fn-skipping-js-handletimeupdate)
 
 <a id="fn-skipping-js-shouldskip"></a>
-**`shouldSkip(sb, seg, segmentIdx, currentTime)`** · function · L177–196
+**`shouldSkip(sb, seg, segmentIdx, currentTime)`** · function · L199–218
 
 Whether an auto-skip segment is skipped now, or left alone.
 
@@ -956,14 +972,14 @@ Whether an auto-skip segment is skipped now, or left alone.
 - **Settings:** uses `(all)`
 
 <a id="fn-skipping-js-findjumptarget"></a>
-**`findJumpTarget(sb, segmentIdx, currentTime)`** · function · L204–230
+**`findJumpTarget(sb, segmentIdx, currentTime)`** · function · L226–258
 
 Where the skip lands: past this segment and the auto-skip segments that follow it closely, but never past the start of a manual one ahead of the playhead. A manual segment already behind the playhead has had its turn, and a muted segment is skipped over like any other part of the video.
 
 - **Called by:** [skipAutoSegment](#fn-skipping-js-skipautosegment)
 
 <a id="fn-skipping-js-skipto"></a>
-**`skipTo(sb, segmentIdx, currentTime, { jumpTarget, categories, indices })`** · function · L233–260
+**`skipTo(sb, segmentIdx, currentTime, { jumpTarget, categories, indices })`** · function · L261–288
 
 Performs the skip, then aims at whatever follows the landing point.
 
@@ -971,7 +987,7 @@ Performs the skip, then aims at whatever follows the landing point.
 - **Called by:** [skipAutoSegment](#fn-skipping-js-skipautosegment)
 
 <a id="fn-skipping-js-skipautosegment"></a>
-**`skipAutoSegment(sb, segmentIdx, currentTime)`** · function, exported · L267–270
+**`skipAutoSegment(sb, segmentIdx, currentTime)`** · function, exported · L295–298
 
 The auto-skip segment at `segmentIdx`, with the ones close behind it, in one jump; unless shouldSkip leaves it alone. The timeupdate path and the chain at the start (chain.js) both come here.
 
@@ -979,7 +995,7 @@ The auto-skip segment at `segmentIdx`, with the ones close behind it, in one jum
 - **Called by:** [features/sponsorblock/chain.js › executeChainSkip](#fn-chain-js-executechainskip), [handleTimeUpdate](#fn-skipping-js-handletimeupdate)
 
 <a id="fn-skipping-js-handletimeupdate"></a>
-**`handleTimeUpdate(sb)`** · function, exported · L276–316
+**`handleTimeUpdate(sb)`** · function, exported · L304–344
 
 The skip decision at the playhead: leaves a muted segment, polls faster before the next segment, and inside one auto-skips, mutes, or offers the manual skip according to its category's mode.
 

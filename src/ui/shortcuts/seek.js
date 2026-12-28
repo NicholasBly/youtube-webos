@@ -4,17 +4,22 @@ import { showNotification } from '../toast/index.js';
 import { sendKey, REMOTE_KEYS } from '../../core/remote.js';
 import { isShortsPage } from '../../core/page-state.js';
 import { getVideo } from '../../core/dom.js';
-import { simulateBack } from './helpers.js';
+import { simulateBack, isEngagementPanelVisible } from './helpers.js';
 import { SELECTORS } from '../../core/selectors.js';
 import { log } from './log.js';
 
+// Which video is playing: YouTube plays the next one in the same <video>, so its
+// address and its source together say so.
+const playing = (video) => window.location.href + ' ' + video.src;
+
 // The progress bar only carries the chapter markers once the player UI has
 // been shown, so the first skip on a video may have to force it open. Tracked
-// per video source so each new video gets one forced attempt.
+// per video (playing) so each new video gets one forced attempt.
 let chaptersForcedFor = '';
 
-// The burst seek: the total shown in the toast, the part not applied to the
-// video yet, and the toast and its two timers.
+// The burst seek: the video it is for, the total shown in the toast, the part
+// not applied to the video yet, and the toast and its two timers.
+let seekVideo = '';
 let seekAccumulator = 0;
 let pendingSeekOffset = 0;
 let seekResetTimer = null;
@@ -55,8 +60,29 @@ export async function skipChapter(direction = 'next') {
   }
 }
 
-/** The chapter widths off the bar's markers, and their sum (0 when none has a width). */
-function readChapters(chapterEls) {
+/**
+ * The chapters' starts in seconds, as the bar renderer's own data has them
+ * (`chapters[].start`), or an empty list when it has none. The widths of the
+ * markers are whole pixels (seconds off on a short video), and on a long video
+ * the bar draws only some chapters: 50 of 71 on a 4.7-hour one, read on a TV,
+ * which put a skip minutes off (NicholasBly/youtube-webos#225, point 3; fixed
+ * so in foxi69/youtube-webos 675ffad, four skips in a row exact on the TV).
+ */
+function readDataStarts() {
+  const renderer = document.querySelector(SELECTORS.PROGRESS_BAR_RENDERER);
+  const props = renderer && renderer.__instance && renderer.__instance.props;
+  const chapters = props && props.data && props.data.chapters;
+  const starts = [];
+  if (!Array.isArray(chapters)) return starts;
+  for (let i = 0; i < chapters.length; i++) {
+    const start = chapters[i] ? Number(chapters[i].start) : NaN;
+    if (isFinite(start) && start >= 0) starts.push(start);
+  }
+  return starts;
+}
+
+/** The chapters' starts in seconds worked out from the markers' widths; empty when none has a width. */
+function readWidthStarts(chapterEls, duration) {
   const widths = [];
   let total = 0;
   for (let i = 0; i < chapterEls.length; i++) {
@@ -64,7 +90,15 @@ function readChapters(chapterEls) {
     total += width;
     widths.push(width);
   }
-  return { widths, total };
+  const starts = [];
+  // Markers without a width say nothing about where a chapter starts.
+  if (total === 0) return starts;
+  let at = 0;
+  for (let i = 0; i < widths.length; i++) {
+    starts.push((at / total) * duration);
+    at += widths[i];
+  }
+  return starts;
 }
 
 /**
@@ -72,14 +106,12 @@ function readChapters(chapterEls) {
  * a second past the playhead; back, the start of the current chapter, or of
  * the one before it within the first three seconds of the current one.
  */
-function pickChapterTarget(chapters, duration, currentTime, direction) {
+function pickChapterTarget(starts, currentTime, direction) {
   let currentChapterStart = 0;
   let prevChapterStart = 0;
-  let accumulatedWidth = 0;
 
-  for (let i = 0; i < chapters.widths.length; i++) {
-    const startTimestamp = (accumulatedWidth / chapters.total) * duration;
-    accumulatedWidth += chapters.widths[i];
+  for (let i = 0; i < starts.length; i++) {
+    const startTimestamp = starts[i];
 
     if (direction === 'next') {
       if (startTimestamp > currentTime + 1) return startTimestamp;
@@ -96,19 +128,26 @@ function pickChapterTarget(chapters, duration, currentTime, direction) {
 
 /**
  * Reads the chapters from the progress bar (showing the player UI first when they are not
- * rendered), then seeks to the next or previous one.
+ * rendered), then seeks to the next or previous one. The UI is shown with an OK, which reaches the
+ * player only while nothing else has the focus: not with the comments or the description open, nor
+ * on the end screen.
  */
 async function doSkipChapter(direction) {
   const video = getVideo();
   if (!video || !video.duration) return;
 
-  const currentSrc = video.src || window.location.href;
+  const current = playing(video);
   let chapterEls = getChapterEls();
   let wasForcedNow = false;
 
-  if (chapterEls.length === 0 && chaptersForcedFor !== currentSrc) {
+  if (
+    chapterEls.length === 0 &&
+    chaptersForcedFor !== current &&
+    !video.ended &&
+    !isEngagementPanelVisible()
+  ) {
     log.debug('No chapters found. Forcing UI...');
-    chaptersForcedFor = currentSrc;
+    chaptersForcedFor = current;
     wasForcedNow = true;
     showNotification('Loading chapters...');
     sendKey(REMOTE_KEYS.ENTER);
@@ -122,15 +161,15 @@ async function doSkipChapter(direction) {
     return;
   }
 
-  const chapters = readChapters(chapterEls);
-  if (chapters.total === 0) {
-    // Markers without a width say nothing about where a chapter starts.
+  let starts = readDataStarts();
+  if (starts.length === 0) starts = readWidthStarts(chapterEls, video.duration);
+  if (starts.length === 0) {
     showNotification('No chapters found');
     if (wasForcedNow) dismissForcedUI();
     return;
   }
 
-  const targetTime = pickChapterTarget(chapters, video.duration, video.currentTime, direction);
+  const targetTime = pickChapterTarget(starts, video.currentTime, direction);
 
   // Back always has a chapter start to go to, at worst the video's own.
   if (targetTime !== -1 && targetTime < video.duration) {
@@ -146,11 +185,16 @@ async function doSkipChapter(direction) {
  * One press of a burst: the toast shows the running total at once, the video
  * is moved by the pending part once the presses pause for 200 ms (a seek per
  * press froze the UI), and a change of direction starts the toast's total
- * over; the part not applied yet still counts. The reset 1.2 s later ends
- * only the toast's total: the part not applied yet is the seek timer's, and a
- * stalled event loop may run the two in either order.
+ * over; the part not applied yet still counts, unless another video plays by
+ * now. The reset 1.2 s later ends only the toast's total: the part not applied
+ * yet is the seek timer's, and a stalled event loop may run the two in either
+ * order.
  */
 export function performBurstSeek(seconds, video) {
+  if (seekVideo !== playing(video)) {
+    seekVideo = playing(video);
+    seekAccumulator = pendingSeekOffset = 0;
+  }
   if ((seekAccumulator > 0 && seconds < 0) || (seekAccumulator < 0 && seconds > 0)) {
     seekAccumulator = 0;
   }
@@ -165,10 +209,10 @@ export function performBurstSeek(seconds, video) {
 
   if (seekApplyTimer) clearTimeout(seekApplyTimer);
   seekApplyTimer = setTimeout(() => {
-    if (pendingSeekOffset !== 0) {
+    if (pendingSeekOffset !== 0 && seekVideo === playing(video)) {
       video.currentTime += pendingSeekOffset;
-      pendingSeekOffset = 0;
     }
+    pendingSeekOffset = 0;
   }, 200);
 
   seekResetTimer = setTimeout(() => {

@@ -15,7 +15,12 @@ import { log } from './log.js';
 import { readRecord, writeRecord, removeRecord } from '../../core/yt-storage.js';
 import { PLAYER_STATE } from '../../core/player-state.js';
 
-/** True once the player reports any negotiated quality (see KNOWN_QUALITIES). */
+/**
+ * True once the player reports any negotiated quality (see KNOWN_QUALITIES), even below the
+ * video's best: the 4320 preference raises it without a reload. 0.8.6 b3 pushed a video below its
+ * best at its first events (for #236); on a webOS 25 simulator that reloaded the video and left a
+ * 4K video at the screen's 1440p.
+ */
 function isPlayerQualityKnown() {
   if (!vq.player) return false;
   try {

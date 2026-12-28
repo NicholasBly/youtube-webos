@@ -277,6 +277,24 @@ const HOLD_IDLE = { scale: 0.1, from: 1200, to: 1201 };
       JSON.stringify(stats)
     );
   }
+  // ---- nor is a server that will not say: only a 404 means that the picture is missing ----
+  for (const status of [429, 403, 503]) {
+    const id = 'refused0' + status;
+    const { win, requests: held } = boot({ upgradeThumbnails: true }, { xhr: 'held' });
+    await wait(20);
+    win.JSON.parse(browsePayload(win, [id]));
+    await waitFor(() => held.length === 1);
+    held[0].answer(status, 1097);
+    await wait(20);
+    const url = emitted(win, id);
+    win.dispatchEvent(new win.Event('pagehide'));
+    const saved = String(win.localStorage.getItem('ytaf-thumb-quality'));
+    t(
+      `a HEAD answered ${status} keeps the sddefault drawn and is not saved as a miss`,
+      isSd(url) && saved.indexOf(id) === -1,
+      url + ' / ' + saved
+    );
+  }
   {
     // Original holds the floor; the failed probe is not saved there either.
     const { win, requests: held } = boot(

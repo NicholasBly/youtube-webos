@@ -249,6 +249,13 @@ const nativeStringify = JSON.stringify;
     t('emoji fix without Ad Blocking: the title is wrapped', text.indexOf('\u200B') !== -1, text);
   }
 
+  // Where a blocked XHR is sent: jsdom has no createObjectURL, and only an empty
+  // Blob gets this address.
+  const EMPTY = 'blob:https://www.youtube.com/empty';
+  const blobs = (w) => {
+    w.URL.createObjectURL = (b) => (b instanceof w.Blob && b.size === 0 ? EMPTY : 'blob:other');
+  };
+
   // Tracking Block rides on Ad Blocking: without it the XHR hooks are not installed.
   {
     const telemetry = 'https://www.youtube.com/youtubei/v1/log_event?k=1';
@@ -265,13 +272,16 @@ const nativeStringify = JSON.stringify;
     );
     const on = createPage({
       config: Object.assign({}, allOff, { enableAdBlock: true, enableTrackingBlock: true }),
-      xhr: 'record'
+      xhr: 'record',
+      setup: blobs
     });
     new on.win.XMLHttpRequest().open('POST', telemetry);
     const onUrls = on.requests.map((r) => r.url);
+    // Not a data: URL: an XMLHttpRequest for one fails on webOS 3, and on webOS 4
+    // and 5 once a header is set, where the caller may then try again.
     t(
-      'with both on: telemetry never reaches the request',
-      !onUrls.some((u) => u.indexOf('log_event') !== -1),
+      'with both on: telemetry never reaches the request, which is answered by an empty blob',
+      onUrls.join() === EMPTY,
       onUrls.join(' | ')
     );
     // The path decides, as for fetch: a blocked path inside the query is not telemetry.
@@ -303,7 +313,8 @@ const nativeStringify = JSON.stringify;
           return null;
         }
         addEventListener() {}
-      }
+      },
+      setup: blobs
     });
     const w = page.win;
     const x = new w.XMLHttpRequest();
@@ -331,7 +342,8 @@ const nativeStringify = JSON.stringify;
     const telemetry = 'https://www.youtube.com/youtubei/v1/log_event?k=1';
     const page = createPage({
       config: Object.assign({}, allOff, { enableTrackingBlock: true }),
-      xhr: 'record'
+      xhr: 'record',
+      setup: blobs
     });
     const w = page.win;
     new w.XMLHttpRequest().open('POST', telemetry);

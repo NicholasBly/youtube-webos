@@ -20,7 +20,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.x'
-      - name: Generate repo.json
+      - name: Generate repo.json and repo-webos22.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO_NAME: ${{ github.repository }}
@@ -121,6 +121,21 @@ jobs:
                   "manifest": manifest
               }
 
+          def write_repo(path, packages):
+              repo_data = {
+                  "paging": {
+                      "page": 1,
+                      "count": len(packages),
+                      "maxPage": 1,
+                      "itemsTotal": len(packages)
+                  },
+                  "packages": packages
+              }
+              with open(path, 'w') as f:
+                  json.dump(repo_data, f, indent=2)
+                  f.write('\n')
+              print(f"{path} generated successfully!")
+
           if standard_asset:
               print("Processing Standard Asset...")
               pkg = create_package(standard_asset)
@@ -129,25 +144,21 @@ jobs:
           if modern_asset:
               print("Processing Modern (webOS 22+) Asset...")
               pkg = create_package(modern_asset, is_modern=True)
-              if pkg: packages.append(pkg)
+              if pkg:
+                  packages.append(pkg)
+                  # Homebrew Channel launches and updates an app by the id of its
+                  # entry, and both packages install as the one in appinfo.json,
+                  # which repo.json gives to the standard package. So the webOS
+                  # 22+ one, whose Launch button does nothing there (#230), also
+                  # has a repository of its own, under the id it installs as.
+                  own = json.loads(json.dumps(pkg))
+                  own['id'] = own['manifest']['id'] = app_info.get('id')
+                  write_repo('repo-webos22.json', [own])
           
-          repo_data = {
-              "paging": {
-                  "page": 1,
-                  "count": len(packages),
-                  "maxPage": 1,
-                  "itemsTotal": len(packages)
-              },
-              "packages": packages
-          }
-          
-          with open('repo.json', 'w') as f:
-              json.dump(repo_data, f, indent=2)
-          
-          print("repo.json generated successfully!")
+          write_repo('repo.json', packages)
         shell: python
         
-      - name: Commit and Push repo.json
+      - name: Commit and Push the repository files
         run: |
           git config --global user.name 'GitHub Actions'
           git config --global user.email 'actions@github.com'
@@ -158,6 +169,7 @@ jobs:
           
           # Add and commit changes
           git add repo.json
+          if [ -f repo-webos22.json ]; then git add repo-webos22.json; fi
           
           # Only commit if there are changes
           if git diff --staged --quiet; then
